@@ -1,0 +1,762 @@
+<!-- ... existing code ... -->
+        // Variables Globales Three.js
+        let scene, camera, renderer;
+        let playerGroup, playerLeftLeg, playerRightLeg, playerLeftArm, playerRightArm;
+        let missionBeacon, missionRing, oceanMesh, sunMesh;
+        const buildingMeshes = [];
+        const vehicleObjects = [];
+        const bulletObjects = [];
+        const particleObjects = [];
+        const streetLights = [];
+        const textures = {};
+
+        // Cámara Orbital
+        let camYaw = Math.PI;
+// ... existing code ... -->
+            { x: -195, z: -260, w: 60, d: 60, h: 90, color: 0x0f172a, neon: 0x22d3ee, style: 'modern' }
+        ];
+
+        // ==========================================
+        // GENERADOR DE TEXTURAS PROCEDURALES HD
+        // ==========================================
+        function createProceduralTextures() {
+            // 1. Textura de Asfalto con líneas viales
+            const roadCanvas = document.createElement('canvas');
+            roadCanvas.width = 512;
+            roadCanvas.height = 512;
+            const rCtx = roadCanvas.getContext('2d');
+            rCtx.fillStyle = '#181c26';
+            rCtx.fillRect(0, 0, 512, 512);
+            // Ruido/grano del asfalto
+            for (let i = 0; i < 12000; i++) {
+                const v = 18 + Math.floor(Math.random() * 24);
+                rCtx.fillStyle = `rgb(${v},${v + 2},${v + 8})`;
+                rCtx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+            }
+            // Líneas amarillas centrales discontinuas
+            rCtx.fillStyle = '#facc15';
+            for (let y = 16; y < 512; y += 64) {
+                rCtx.fillRect(252, y, 8, 34);
+            }
+            // Bordes blancos laterales
+            rCtx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+            rCtx.fillRect(18, 0, 6, 512);
+            rCtx.fillRect(488, 0, 6, 512);
+
+            textures.road = new THREE.CanvasTexture(roadCanvas);
+            textures.road.wrapS = THREE.RepeatWrapping;
+            textures.road.wrapT = THREE.RepeatWrapping;
+            textures.road.anisotropy = 8;
+
+            // 2. Textura de Edificio Moderno (ventanas iluminadas + vidrio oscuro)
+            const modCanvas = document.createElement('canvas');
+            modCanvas.width = 256;
+            modCanvas.height = 512;
+            const mCtx = modCanvas.getContext('2d');
+            mCtx.fillStyle = '#0f172a';
+            mCtx.fillRect(0, 0, 256, 512);
+            const cols = 8;
+            const rows = 18;
+            const padX = 6, padY = 6;
+            const winW = (256 - padX * (cols + 1)) / cols;
+            const winH = (512 - padY * (rows + 1)) / rows;
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const x = padX + c * (winW + padX);
+                    const y = padY + r * (winH + padY);
+                    const lit = Math.random();
+                    if (lit > 0.68) {
+                        mCtx.fillStyle = lit > 0.9 ? '#67e8f9' : '#fef08a';
+                    } else if (lit > 0.35) {
+                        mCtx.fillStyle = '#1e293b';
+                    } else {
+                        mCtx.fillStyle = '#090d16';
+                    }
+                    mCtx.fillRect(x, y, winW, winH);
+                }
+            }
+            textures.modernBuilding = new THREE.CanvasTexture(modCanvas);
+            textures.modernBuilding.wrapS = THREE.RepeatWrapping;
+            textures.modernBuilding.wrapT = THREE.RepeatWrapping;
+
+            // 3. Textura de Casona Colonial Limeña (amarillo ocre + ventanas altas + madera)
+            const colCanvas = document.createElement('canvas');
+            colCanvas.width = 256;
+            colCanvas.height = 256;
+            const cCtx = colCanvas.getContext('2d');
+            cCtx.fillStyle = '#ca8a04';
+            cCtx.fillRect(0, 0, 256, 256);
+            // Textura estuco sutil
+            for (let i = 0; i < 3000; i++) {
+                cCtx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+                cCtx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+            }
+            // Cornisas blancas
+            cCtx.fillStyle = '#fef3c7';
+            cCtx.fillRect(0, 0, 256, 14);
+            cCtx.fillRect(0, 122, 256, 10);
+            // Ventanales coloniales
+            for (let c = 0; c < 4; c++) {
+                const wx = 22 + c * 58;
+                cCtx.fillStyle = '#451a03';
+                cCtx.fillRect(wx - 3, 28, 34, 78);
+                cCtx.fillStyle = '#fef08a';
+                cCtx.fillRect(wx, 31, 28, 72);
+                cCtx.fillStyle = '#451a03';
+                cCtx.fillRect(wx + 13, 31, 2, 72);
+                cCtx.fillRect(wx, 65, 28, 3);
+
+                cCtx.fillRect(wx - 3, 148, 34, 86);
+                cCtx.fillStyle = '#fde047';
+                cCtx.fillRect(wx, 151, 28, 80);
+            }
+            textures.colonialBuilding = new THREE.CanvasTexture(colCanvas);
+
+            // 4. Textura de Césped / Parque Kennedy
+            const grassCanvas = document.createElement('canvas');
+            grassCanvas.width = 256;
+            grassCanvas.height = 256;
+            const gCtx = grassCanvas.getContext('2d');
+            gCtx.fillStyle = '#15803d';
+            gCtx.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 6000; i++) {
+                gCtx.fillStyle = Math.random() > 0.5 ? '#16a34a' : '#14532d';
+                gCtx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+            }
+            textures.grass = new THREE.CanvasTexture(grassCanvas);
+            textures.grass.wrapS = THREE.RepeatWrapping;
+            textures.grass.wrapT = THREE.RepeatWrapping;
+            textures.grass.repeat.set(8, 8);
+
+            // 5. Textura de Olas del Océano Pacífico
+            const waterCanvas = document.createElement('canvas');
+            waterCanvas.width = 512;
+            waterCanvas.height = 512;
+            const wCtx = waterCanvas.getContext('2d');
+            const grad = wCtx.createLinearGradient(0, 0, 512, 0);
+            grad.addColorStop(0, '#0284c7');
+            grad.addColorStop(0.65, '#0369a1');
+            grad.addColorStop(0.92, '#38bdf8');
+            grad.addColorStop(1, '#e0f2fe');
+            wCtx.fillStyle = grad;
+            wCtx.fillRect(0, 0, 512, 512);
+            wCtx.strokeStyle = 'rgba(255,255,255,0.22)';
+            wCtx.lineWidth = 3;
+            for (let x = 20; x < 500; x += 45) {
+                wCtx.beginPath();
+                for (let y = 0; y <= 512; y += 16) {
+                    const offset = Math.sin(y * 0.05 + x) * 6;
+                    if (y === 0) wCtx.moveTo(x + offset, y);
+                    else wCtx.lineTo(x + offset, y);
+                }
+                wCtx.stroke();
+            }
+            textures.ocean = new THREE.CanvasTexture(waterCanvas);
+            textures.ocean.wrapS = THREE.RepeatWrapping;
+            textures.ocean.wrapT = THREE.RepeatWrapping;
+            textures.ocean.repeat.set(4, 16);
+        }
+
+        // ==========================================
+        // INICIALIZACIÓN DE ESCENA 3D DE LIMA (HD)
+        // ==========================================
+        function initThreeScene() {
+            createProceduralTextures();
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x160d2b);
+            scene.fog = new THREE.FogExp2(0x1e1136, 0.00115);
+
+            camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, 1600);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.15;
+
+            const container = document.getElementById('threeContainer');
+            container.innerHTML = '';
+            container.appendChild(renderer.domElement);
+
+            // Cielo degradado Atardecer Limeño (Cúpula celeste)
+            const skyGeo = new THREE.SphereGeometry(1100, 32, 20);
+            const skyCanvas = document.createElement('canvas');
+            skyCanvas.width = 32;
+            skyCanvas.height = 256;
+            const sCtx = skyCanvas.getContext('2d');
+            const skyGrad = sCtx.createLinearGradient(0, 0, 0, 256);
+            skyGrad.addColorStop(0.0, '#090617');
+            skyGrad.addColorStop(0.35, '#1e103c');
+            skyGrad.addColorStop(0.52, '#6b1d5c');
+            skyGrad.addColorStop(0.62, '#db2777');
+            skyGrad.addColorStop(0.70, '#f97316');
+            skyGrad.addColorStop(1.0, '#160d2b');
+            sCtx.fillStyle = skyGrad;
+            sCtx.fillRect(0, 0, 32, 256);
+            const skyTex = new THREE.CanvasTexture(skyCanvas);
+            const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
+            scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+            // Sol Synthwave gigante sobre el Océano Pacífico
+            const sunGeo = new THREE.CircleGeometry(130, 48);
+            const sunMat = new THREE.MeshBasicMaterial({ color: 0xff6b35, fog: false });
+            sunMesh = new THREE.Mesh(sunGeo, sunMat);
+            sunMesh.position.set(-780, 145, -120);
+            sunMesh.rotation.y = Math.PI / 2;
+            scene.add(sunMesh);
+
+            // Luces Hemisférica y Direccional con sombras de alta resolución
+            const hemiLight = new THREE.HemisphereLight(0xf472b6, 0x1e293b, 0.95);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffedd5, 1.35);
+            dirLight.position.set(-280, 340, 180);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 50;
+            dirLight.shadow.camera.far = 1100;
+            const d = 420;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            dirLight.shadow.bias = -0.0005;
+            scene.add(dirLight);
+
+            buildLimaEnvironment();
+            createPlayerMesh();
+            spawnInitialVehicles();
+            createMissionMarker();
+            spawnMission();
+        }
+
+        function buildLimaEnvironment() {
+            // 1. Suelo Urbano Principal de Lima (Meseta elevada Y = 0)
+            const cityGroundGeo = new THREE.BoxGeometry(820, 26, 920);
+            const cityGroundMat = new THREE.MeshStandardMaterial({ color: 0x1e2230, roughness: 0.85, metalness: 0.1 });
+            const cityGround = new THREE.Mesh(cityGroundGeo, cityGroundMat);
+            cityGround.position.set(110, -13, 0);
+            cityGround.receiveShadow = true;
+            scene.add(cityGround);
+
+            // 2. Acantilados de la Costa Verde (roca con relieve y vegetación verde)
+            const cliffGeo = new THREE.BoxGeometry(48, 28, 920);
+            const cliffMat = new THREE.MeshStandardMaterial({ color: 0x3f3328, roughness: 0.95 });
+            const cliff = new THREE.Mesh(cliffGeo, cliffMat);
+            cliff.position.set(-306, -13.5, 0);
+            cliff.rotation.z = 0.28;
+            cliff.receiveShadow = true;
+            scene.add(cliff);
+
+            const cliffGreenGeo = new THREE.BoxGeometry(36, 26, 920);
+            const cliffGreenMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.9 });
+            const cliffGreen = new THREE.Mesh(cliffGreenGeo, cliffGreenMat);
+            cliffGreen.position.set(-300, -12.5, 0);
+            cliffGreen.rotation.z = 0.25;
+            scene.add(cliffGreen);
+
+            // 3. Playa y Arena de la Costa Verde (Y = -24)
+            const beachGeo = new THREE.PlaneGeometry(110, 960);
+            const beachMat = new THREE.MeshStandardMaterial({ color: 0xd6b47c, roughness: 0.92 });
+            const beach = new THREE.Mesh(beachGeo, beachMat);
+            beach.rotation.x = -Math.PI / 2;
+            beach.position.set(-365, -24, 0);
+            beach.receiveShadow = true;
+            scene.add(beach);
+
+            // 4. Océano Pacífico animado con reflejos
+            const oceanGeo = new THREE.PlaneGeometry(750, 1200);
+            const oceanMat = new THREE.MeshStandardMaterial({
+                map: textures.ocean,
+                roughness: 0.22,
+                metalness: 0.65,
+                emissive: 0x075985,
+                emissiveIntensity: 0.25
+            });
+            oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+            oceanMesh.rotation.x = -Math.PI / 2;
+            oceanMesh.position.set(-760, -24.6, 0);
+            scene.add(oceanMesh);
+
+            // 5. Circuito de Playas (Asfalto inferior con textura HD)
+            const costaRoadGeo = new THREE.PlaneGeometry(28, 920);
+            const costaTex = textures.road.clone();
+            costaTex.needsUpdate = true;
+            costaTex.repeat.set(1, 28);
+            const roadMat = new THREE.MeshStandardMaterial({ map: costaTex, roughness: 0.72, metalness: 0.12 });
+            const costaRoad = new THREE.Mesh(costaRoadGeo, roadMat);
+            costaRoad.rotation.x = -Math.PI / 2;
+            costaRoad.position.set(-335, -23.85, 0);
+            costaRoad.receiveShadow = true;
+            scene.add(costaRoad);
+
+            // 6. Avenidas Principales de Lima con textura HD y cruces
+            const roadXCoords = [-265, -130, 0, 130, 260, 390];
+            const roadZCoords = [-325, -195, -65, 65, 195, 325];
+
+            const vRoadTex = textures.road.clone();
+            vRoadTex.needsUpdate = true;
+            vRoadTex.repeat.set(1, 24);
+            const vRoadMat = new THREE.MeshStandardMaterial({ map: vRoadTex, roughness: 0.75, metalness: 0.1 });
+
+            roadXCoords.forEach(rx => {
+                const rGeo = new THREE.PlaneGeometry(26, 780);
+                const rMesh = new THREE.Mesh(rGeo, vRoadMat);
+                rMesh.rotation.x = -Math.PI / 2;
+                rMesh.position.set(rx, 0.06, 0);
+                rMesh.receiveShadow = true;
+                scene.add(rMesh);
+            });
+
+            const hRoadTex = textures.road.clone();
+            hRoadTex.needsUpdate = true;
+            hRoadTex.repeat.set(1, 24);
+            const hRoadMat = new THREE.MeshStandardMaterial({ map: hRoadTex, roughness: 0.75, metalness: 0.1 });
+
+            roadZCoords.forEach(rz => {
+                const rGeo = new THREE.PlaneGeometry(26, 760);
+                const rMesh = new THREE.Mesh(rGeo, hRoadMat);
+                rMesh.rotation.x = -Math.PI / 2;
+                rMesh.rotation.z = Math.PI / 2;
+                rMesh.position.set(80, 0.07, rz);
+                rMesh.receiveShadow = true;
+                scene.add(rMesh);
+            });
+
+            // Farolas Neón en las avenidas principales
+            const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.3 });
+            const bulbMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+            for (let z = -300; z <= 300; z += 130) {
+                [-145, -15, 115, 245].forEach(x => {
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 11, 8), poleMat);
+                    pole.position.set(x, 5.5, z);
+                    pole.castShadow = true;
+                    scene.add(pole);
+
+                    const arm = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.25, 0.25), poleMat);
+                    arm.position.set(x + 1.4, 10.8, z);
+                    scene.add(arm);
+
+                    const bulb = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, 0.5), bulbMat);
+                    bulb.position.set(x + 2.4, 10.6, z);
+                    scene.add(bulb);
+                });
+            }
+
+            // 7. Parque Kennedy (Miraflores) con césped texturizado, pileta y gatos
+            const parkGeo = new THREE.BoxGeometry(74, 0.45, 74);
+            const parkMat = new THREE.MeshStandardMaterial({ map: textures.grass, roughness: 0.9 });
+            const park = new THREE.Mesh(parkGeo, parkMat);
+            park.position.set(65, 0.22, 0);
+            park.receiveShadow = true;
+            scene.add(park);
+
+            // Senderos y pileta central del Parque Kennedy
+            const pathCross1 = new THREE.Mesh(new THREE.BoxGeometry(74, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 }));
+            pathCross1.position.set(65, 0.24, 0);
+            scene.add(pathCross1);
+            const pathCross2 = new THREE.Mesh(new THREE.BoxGeometry(8, 0.5, 74), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 }));
+            pathCross2.position.set(65, 0.24, 0);
+            scene.add(pathCross2);
+
+            const fountainBase = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 8.2, 1.4, 24), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 }));
+            fountainBase.position.set(65, 0.8, 0);
+            fountainBase.castShadow = true;
+            scene.add(fountainBase);
+
+            const fountainWater = new THREE.Mesh(new THREE.CylinderGeometry(6.8, 6.8, 1.5, 24), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5, roughness: 0.1 }));
+            fountainWater.position.set(65, 0.85, 0);
+            scene.add(fountainWater);
+
+            // 8. Faro de Miraflores (Malecón Cisneros)
+            const lighthouseGroup = new THREE.Group();
+            const lhBase = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 5.2, 28, 16), new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.4 }));
+            lhBase.position.y = 14;
+            lhBase.castShadow = true;
+            lighthouseGroup.add(lhBase);
+
+            const lhStripe = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 8, 16), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+            lhStripe.position.y = 14;
+            lighthouseGroup.add(lhStripe);
+
+            const lhTop = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 4.5, 16), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+            lhTop.position.y = 30;
+            lighthouseGroup.add(lhTop);
+
+            const lhBeaconLight = new THREE.PointLight(0xfef08a, 2.5, 120);
+            lhBeaconLight.position.set(0, 31, 0);
+            lighthouseGroup.add(lhBeaconLight);
+
+            lighthouseGroup.position.set(-285, 0, -25);
+            scene.add(lighthouseGroup);
+
+            // 9. Edificios de Lima con Texturas HD y luces neón
+            LIMA_BUILDINGS.forEach(b => {
+                const geo = new THREE.BoxGeometry(b.w, b.h, b.d);
+                let mat;
+                if (b.style === 'colonial') {
+                    mat = new THREE.MeshStandardMaterial({
+                        map: textures.colonialBuilding,
+                        roughness: 0.75,
+                        metalness: 0.05
+                    });
+                } else {
+                    const bTex = textures.modernBuilding.clone();
+                    bTex.needsUpdate = true;
+                    bTex.repeat.set(Math.max(1, Math.round(b.w / 30)), Math.max(1, Math.round(b.h / 45)));
+                    mat = new THREE.MeshStandardMaterial({
+                        map: bTex,
+                        roughness: 0.25,
+                        metalness: 0.55
+                    });
+                }
+
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.set(b.x, b.h / 2, b.z);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                scene.add(mesh);
+
+                // Cornisa Neón en el techo
+                const neonGeo = new THREE.BoxGeometry(b.w + 1.4, 1.4, b.d + 1.4);
+                const neonMat = new THREE.MeshBasicMaterial({ color: b.neon });
+                const neonTrim = new THREE.Mesh(neonGeo, neonMat);
+                neonTrim.position.set(b.x, b.h - 1.2, b.z);
+                scene.add(neonTrim);
+
+                // Balcones limeños de madera tallada en casonas coloniales
+                if (b.style === 'colonial') {
+                    const balcGeo = new THREE.BoxGeometry(b.w + 4.2, 4.8, 3.8);
+                    const balcMat = new THREE.MeshStandardMaterial({ color: 0x3e1f0d, roughness: 0.7 });
+                    const balc = new THREE.Mesh(balcGeo, balcMat);
+                    balc.position.set(b.x, b.h * 0.56, b.z + b.d / 2 + 1.4);
+                    balc.castShadow = true;
+                    scene.add(balc);
+                }
+
+                buildingMeshes.push(b);
+            });
+
+            // 10. Palmeras y Árboles en el Malecón y Parque Kennedy
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
+            for (let z = -340; z <= 340; z += 45) {
+                createPalmTree(-288, 0, z, trunkMat, leafMat);
+                if (Math.abs(z) < 35) {
+                    createPalmTree(42, 0, z, trunkMat, leafMat);
+                    createPalmTree(88, 0, z, trunkMat, leafMat);
+                }
+            }
+        }
+
+        function createPalmTree(x, y, z, trunkMat, leafMat) {
+            const group = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 13, 8), trunkMat);
+            trunk.position.y = 6.5;
+            trunk.castShadow = true;
+            group.add(trunk);
+
+            for (let i = 0; i < 6; i++) {
+                const leaf = new THREE.Mesh(new THREE.ConeGeometry(2.8, 6.5, 5), leafMat);
+                leaf.position.y = 12.5;
+                leaf.rotation.z = 1.05;
+                leaf.rotation.y = (i * Math.PI) / 3;
+                leaf.castShadow = true;
+                group.add(leaf);
+            }
+            group.position.set(x, y, z);
+            scene.add(group);
+        }
+
+        // ==========================================
+        // PERSONAJE 3D Y VEHÍCULOS DE LIMA (HD)
+        // ==========================================
+        function createPlayerMesh() {
+            playerGroup = new THREE.Group();
+
+            // Torso (Camisa ochentera celeste con reflejo)
+            const torso = new THREE.Mesh(
+                new THREE.BoxGeometry(1.7, 2.2, 0.95),
+                new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.45 })
+            );
+            torso.position.y = 2.9;
+            torso.castShadow = true;
+            playerGroup.add(torso);
+
+            // Cabeza y cabello ochentero
+            const head = new THREE.Mesh(
+                new THREE.BoxGeometry(1.1, 1.1, 1.1),
+                new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.6 })
+            );
+            head.position.y = 4.65;
+            head.castShadow = true;
+            playerGroup.add(head);
+
+            const hair = new THREE.Mesh(
+                new THREE.BoxGeometry(1.2, 0.45, 1.2),
+                new THREE.MeshStandardMaterial({ color: 0x1e1b18, roughness: 0.8 })
+            );
+            hair.position.y = 5.25;
+            playerGroup.add(hair);
+
+            // Brazos
+            const armGeo = new THREE.BoxGeometry(0.48, 1.9, 0.48);
+            const armMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.6 });
+            playerLeftArm = new THREE.Mesh(armGeo, armMat);
+            playerLeftArm.position.set(-1.15, 2.9, 0);
+            playerGroup.add(playerLeftArm);
+
+            playerRightArm = new THREE.Mesh(armGeo, armMat);
+            playerRightArm.position.set(1.15, 2.9, 0);
+            playerGroup.add(playerRightArm);
+
+            // Piernas (Pantalón blanco Vice)
+            const legGeo = new THREE.BoxGeometry(0.62, 1.9, 0.68);
+            const legMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+            playerLeftLeg = new THREE.Mesh(legGeo, legMat);
+            playerLeftLeg.position.set(-0.46, 0.95, 0);
+            playerLeftLeg.castShadow = true;
+            playerGroup.add(playerLeftLeg);
+
+            playerRightLeg = new THREE.Mesh(legGeo, legMat);
+            playerRightLeg.position.set(0.46, 0.95, 0);
+            playerRightLeg.castShadow = true;
+            playerGroup.add(playerRightLeg);
+
+            playerGroup.position.set(player.x, player.y, player.z);
+            scene.add(playerGroup);
+        }
+
+        function createVehicle3D(type, x, z, angle) {
+            const group = new THREE.Group();
+            let bodyColor = 0xff2a85;
+            let width = 3.8, height = 1.6, length = 7.4;
+            let maxSpeed = 98;
+            let name = 'Deportivo Miraflores';
+
+            if (type === 'taxi') {
+                bodyColor = 0xfacc15;
+                name = 'Taxi Lima Amarillo';
+                maxSpeed = 86;
+            } else if (type === 'combi') {
+                bodyColor = 0xf8fafc;
+                width = 4.2; height = 2.7; length = 8.4;
+                name = 'Combi Ruta Lima-Callao';
+                maxSpeed = 76;
+            } else if (type === 'police') {
+                bodyColor = 0x0f172a;
+                name = 'Patrullero PNP';
+                maxSpeed = 104;
+            }
+
+            // Carrocería metálica brillante
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: bodyColor,
+                roughness: 0.22,
+                metalness: 0.65
+            });
+            const bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, length), bodyMat);
+            bodyMesh.position.y = height / 2 + 0.65;
+            bodyMesh.castShadow = true;
+            bodyMesh.receiveShadow = true;
+            group.add(bodyMesh);
+
+            // Cabina de vidrio polarizado
+            if (type !== 'combi') {
+                const cabin = new THREE.Mesh(
+                    new THREE.BoxGeometry(width * 0.84, 1.2, length * 0.54),
+                    new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.1, metalness: 0.9 })
+                );
+                cabin.position.set(0, height + 1.15, -0.35);
+                cabin.castShadow = true;
+                group.add(cabin);
+            } else {
+                // Franja azul y roja clásica de combi limeña
+                const stripe1 = new THREE.Mesh(
+                    new THREE.BoxGeometry(width + 0.12, 0.45, length + 0.12),
+                    new THREE.MeshBasicMaterial({ color: 0x0284c7 })
+                );
+                stripe1.position.y = 2.0;
+                group.add(stripe1);
+
+                const stripe2 = new THREE.Mesh(
+                    new THREE.BoxGeometry(width + 0.14, 0.25, length + 0.14),
+                    new THREE.MeshBasicMaterial({ color: 0xef4444 })
+                );
+                stripe2.position.y = 1.65;
+                group.add(stripe2);
+            }
+
+            // Letrero TAXI o Circulina PNP
+            if (type === 'taxi') {
+                const sign = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.5, 0.5, 0.65),
+                    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+                );
+                sign.position.set(0, height + 1.95, -0.35);
+                group.add(sign);
+            } else if (type === 'police') {
+                const sirenRed = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 0.55), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+                sirenRed.position.set(-0.7, height + 1.9, -0.35);
+                group.add(sirenRed);
+
+                const sirenBlue = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 0.55), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+                sirenBlue.position.set(0.7, height + 1.9, -0.35);
+                group.add(sirenBlue);
+            }
+
+            // Faros delanteros (luz cálida brillante) y traseros (neón rojo)
+            const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+            const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xff1e56 });
+            [-width * 0.34, width * 0.34].forEach(lx => {
+                const hl = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.38, 0.2), headLightMat);
+                hl.position.set(lx, 1.35, length / 2 + 0.05);
+                group.add(hl);
+
+                const tl = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.38, 0.2), tailLightMat);
+                tl.position.set(lx, 1.35, -length / 2 - 0.05);
+                group.add(tl);
+            });
+
+            // 4 Ruedas con aros metálicos
+            const wheelGeo = new THREE.CylinderGeometry(0.72, 0.72, 0.55, 16);
+            const wheelMat = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.8 });
+            const rimGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.58, 12);
+            const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
+
+            const wheelPositions = [
+                [-width / 2 - 0.1, 0.72, length * 0.32],
+                [width / 2 + 0.1, 0.72, length * 0.32],
+                [-width / 2 - 0.1, 0.72, -length * 0.32],
+                [width / 2 + 0.1, 0.72, -length * 0.32]
+            ];
+            wheelPositions.forEach(wp => {
+                const w = new THREE.Mesh(wheelGeo, wheelMat);
+                w.rotation.z = Math.PI / 2;
+                w.position.set(wp[0], wp[1], wp[2]);
+                group.add(w);
+
+                const rim = new THREE.Mesh(rimGeo, rimMat);
+                rim.rotation.z = Math.PI / 2;
+                rim.position.set(wp[0], wp[1], wp[2]);
+                group.add(rim);
+            });
+
+            group.position.set(x, 0, z);
+            group.rotation.y = angle;
+            scene.add(group);
+
+            const vObj = {
+                mesh: group,
+                type,
+                name,
+                x, z,
+                angle,
+                speed: 0,
+                maxSpeed,
+                aiTimer: Math.random() * 3
+            };
+            vehicleObjects.push(vObj);
+            return vObj;
+        }
+// ... existing code ...
+        function shootWeapon() {
+            playBeep(190, 'sawtooth', 0.11, 0.16);
+            const dirX = Math.sin(player.angle);
+            const dirZ = Math.cos(player.angle);
+
+            const bMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.32, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a })
+            );
+            bMesh.position.set(player.x + dirX * 1.6, 3.2, player.z + dirZ * 1.6);
+            scene.add(bMesh);
+
+            bulletObjects.push({
+                mesh: bMesh,
+                vx: dirX * 185,
+                vz: dirZ * 185,
+                life: 1.1
+            });
+
+            spawnParticles(player.x + dirX * 1.8, 3.2, player.z + dirZ * 1.8, 0xfbbf24, 5);
+            if (Math.random() < 0.25 && player.wanted < 5) {
+                player.wanted++;
+                updateHUD();
+            }
+        }
+
+        function spawnParticles(x, y, z, colorHex, count = 4) {
+            const pGeo = new THREE.BoxGeometry(0.35, 0.35, 0.35);
+            const pMat = new THREE.MeshBasicMaterial({ color: colorHex });
+            for (let i = 0; i < count; i++) {
+                const m = new THREE.Mesh(pGeo, pMat);
+                m.position.set(x, y, z);
+                scene.add(m);
+                particleObjects.push({
+                    mesh: m,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: 3 + Math.random() * 10,
+                    vz: (Math.random() - 0.5) * 14,
+                    life: 0.45 + Math.random() * 0.25
+                });
+            }
+        }
+
+        // ==========================================
+        // ACTUALIZACIÓN DE FÍSICA Y LÓGICA 3D
+        // ==========================================
+        function update(dt) {
+            if (!gameRunning) return;
+
+            const timeSec = performance.now() * 0.001;
+
+            // Animar marea y olas del Océano Pacífico
+            if (oceanMesh) {
+                textures.ocean.offset.x = Math.sin(timeSec * 0.8) * 0.04;
+                textures.ocean.offset.y = timeSec * 0.03;
+            }
+
+            // Animar Baliza de Misión
+            if (missionBeacon) {
+                missionBeacon.rotation.y += dt * 2.5;
+                missionBeacon.position.y = 5 + Math.sin(timeSec * 4) * 1.5;
+                missionRing.scale.setScalar(1 + Math.sin(timeSec * 5) * 0.15);
+            }
+
+            // Actualizar partículas
+            for (let i = particleObjects.length - 1; i >= 0; i--) {
+                const p = particleObjects[i];
+                p.mesh.position.x += p.vx * dt;
+                p.mesh.position.y += p.vy * dt;
+                p.mesh.position.z += p.vz * dt;
+                p.vy -= 18 * dt;
+                p.life -= dt;
+                p.mesh.scale.setScalar(Math.max(0.01, p.life * 1.8));
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    particleObjects.splice(i, 1);
+                }
+            }
+
+            // Movimiento del Jugador
+            if (!player.inVehicle) {
+// ... existing code ...
+                if (keys['Space']) {
+                    v.speed += accel * 1.45 * dt;
+                    if (Math.random() < 0.45) {
+                        spawnParticles(
+                            v.x - Math.sin(v.angle) * 4.2,
+                            0.8,
+                            v.z - Math.cos(v.angle) * 4.2,
+                            0x38bdf8,
+                            2
+                        );
+                    }
+                }
+                v.speed *= Math.pow(0.96, dt * 60);
+// ... existing code ...

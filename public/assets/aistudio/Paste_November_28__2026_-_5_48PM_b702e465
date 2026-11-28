@@ -1,0 +1,388 @@
+17:47:27.428
+Sistema
+Construir
+Inicio de renderizado
+17:47:28.670
+Aplicación
+Depurar
+[invitar] conectando...
+17:47:28.671
+Aplicación
+Depurar
+[invitación] conectado.
+17:47:28.671
+Aplicación
+Advertencia
+THREE.Clock: Este módulo ha quedado obsoleto. Utilice THREE.Timer en su lugar.
+17:47:28.671
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "f9bd1d97-cdeb-469a-87ba-7e507120bb90", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.671
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "5629bd92-dc00-49cd-9a05-134f692db3d4", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.671
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "2d82ddf3-bf8e-48ab-98a4-944fecb44844", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.671
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "8962200c-2c72-4e66-85e6-24951acd8e05", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.671
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "2fadf83f-af08-41ca-a434-dfe2fcec1a00", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.671
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "05169e6b-15f7-4789-9b18-4b197a776812", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.671
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "c8dc0f9e-4da6-42cd-aa0d-8f94cdd276e0", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.671
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "72459f0b-6ce5-4d2a-96b3-61dc484562f8", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.671
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "50e307af-42d4-4956-a66e-860ddc840898", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.672
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "3b42a594-50db-4445-9876-990e50c04a00", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.676
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "a12edaa5-973d-4d92-a3d7-fb9e317ac840", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.676
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "edd05caa-b370-40cc-9821-c6ba15829248", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.676
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "ce7d36b8-d345-41f4-96df-382498ed1e3e", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "078d778c-ed15-4892-95c3-778af6e0a0ee", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "14cb8c20-caa0-4b2c-8e6c-2a9260f4ec0b", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "25290a79-f6d8-48d2-ac0a-9feb9d861795", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "1a63379a-7f72-4464-b582-374519f80c21", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "7f2cc44c-0bcf-4f5b-8732-6b4ee016cc8c", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "2db1162a-8362-445c-b3b1-6a68014812cd", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "405e2ebc-4845-4feb-b4a8-ce4f521f5e3f", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "fd7d2c9f-1997-48d1-8a3d-2d2f8512b3ae", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "89203740-3ca8-4cd3-b076-1b28eea425f6", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "0311cc43-b32a-4208-acf3-7542e9794e60", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "1232476a-d408-442a-b7ad-9aca30203ccb", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "0410012c-a0a5-4c50-9029-e62254deef81", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "34251c10-17e4-4f18-ba82-795d435c4681", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "2a712714-0327-4873-899b-ccb348420c27", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "50ac71a7-98f0-4dac-ada3-19ff33afde03", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "a135ba18-aed1-46f3-9406-c5a9934b731d", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "7eccfd13-a4da-4b68-af33-6b1428b653f1", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "0cac8f8c-24f9-44cc-beb3-5532fc30dd59", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:28.677
+Aplicación
+Advertencia
+THREE.WebGLShadowMap: Se ha eliminado PCFSoftShadowMap. Se utilizará PCFShadowMap en su lugar.
+17:47:28.921
+Backend
+Registro
+Reiniciando el servidor...
+17:47:28.921
+Backend
+Registro
+El servidor se ha detenido.
+17:47:28.921
+Backend
+Registro
+El servidor se inició en el puerto 3000.
+17:47:28.921
+Backend
+Registro
+Precalentando 1 rutas...
+   
+ > react-example@0.0.0 dev
+  > vite --port=3000 --host=0.0.0.0 --port 3000 --host 0.0.0.0
+   
+ (!) Tu configuración de Vite utiliza características que no son compatibles con `configLoader: 'native'`, que se planea que se convierta en el valor predeterminado en una futura versión principal de Vite:
+     - `__dirname` (vite.config.ts:22:40). Usa `import.meta.dirname` en su lugar.
+  Establece `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` para suprimir esta advertencia.
+   
+    VITE v8.4.0 listo en 486 ms
+   
+    ➜ Local: http://localhost:3000/
+     ➜ Red: http://169.254.8.1:3000/ eth1
+     ➜ Red: http://169.254.9.1:3000/ eth2
+     ➜ Red: http://169.254.169.1:3000/ eth2
+17:47:28.921
+Backend
+Registro
+Precalentamiento completado.
+17:47:28.982
+Backend
+Registro
+CONECTADO
+17:47:29.781
+Sistema
+Construir
+Fin de renderizado
+17:47:29.895
+Aplicación
+Depurar
+[invitar] conectando...
+17:47:29.960
+Aplicación
+Depurar
+[invitación] conectado.
+17:47:29.960
+Aplicación
+Advertencia
+THREE.Clock: Este módulo ha quedado obsoleto. Utilice THREE.Timer en su lugar.
+17:47:29.961
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "7ca16d4e-a9b7-4bce-9400-8b3e376f9714", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:29.961
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "def6bdfc-a4fb-461c-9faa-2a718300049f", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:29.961
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "ebd480d4-b2e7-45b7-96ab-db6055785c93", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:29.961
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "8b53157b-aea5-4446-851f-9f71908f9552", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:29.961
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "f3932a7e-0e30-44fc-8ae7-9a88514df992", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:29.961
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "c249a3f4-30eb-4b77-897f-b564f2a4ee16", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:29.961
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "ec8bbc71-ddfd-4b2c-947f-4e8d51bc6c8a", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:29.961
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "082896ad-4213-4d9b-80ad-9cf0f092ed0e", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "36e9ec9e-9a87-47d1-a5b8-3cb8b4ce3d99", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "154df166-254e-4f9b-a656-99e1d7f012ef", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "0833539b-96a4-4313-a67c-b9128ae10ed2", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "3f11acb7-97a4-4f0a-b0a3-39b378ca8af4", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "260d0e93-f928-480b-baf4-ef0d761e5881", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "21743e25-8bb7-47d6-9c4d-be9ffe342604", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "5d11afbf-13c2-4338-959a-0a28a55a7bf5", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "b564fb21-07c0-4c1e-8f4e-b25d5542c43a", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "7cec681e-de3d-4071-883b-6c157e6b118f", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "a239cca2-4870-4bf5-8051-7c85fa59e16f", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "07a663e4-3ca4-4bf3-9a98-e4135560cbc1", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "15700163-cf47-4df3-a0e6-9985e536a979", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "9332ba49-ca7a-47b5-99a4-37beaae3a39d", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "3c272f33-967e-42dd-a0d2-8546077de57c", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "3cd9920e-576b-4422-b837-83badfee1603", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "8598ff6a-612f-49ff-93e8-c9572fe21f09", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "3a1ca95f-7f45-4740-8e49-0f42b11f64c1", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "1e8c07b4-c25b-4913-864d-0ff1ff2f74fe", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.117
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "26680706-1486-47b2-bb12-a3a0992bf7e2", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.118
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "a9c944a1-b712-4d3d-a1a6-f747cb9fb86e", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.118
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "0b5978b3-9390-48b1-b074-acd3e643b170", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.118
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "08b662b6-75bd-48eb-b8a1-a529c09aa8fa", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.118
+Aplicación
+Error
+THREE.BufferGeometry.computeBoundingSphere(): El radio calculado es NaN. Es probable que el atributo "position" tenga valores NaN.
+  { "metadata": { "version": 4.7, "type": "BufferGeometry", "generator": "BufferGeometry.toJSON" }, "uuid": "0e9bf827-fbb5-425b-9b91-f2b4592b355f", "type": "CylinderGeometry", "name": "", "radiusTop": 0.06, "radiusBottom": 0.55, "height": 4.4, "radialSegments": 8, "heightSegments": 5, "openEnded": false, "thetaStart": 0, "thetaLength": 6.283185307179586 }
+17:47:30.118
+Aplicación
+Advertencia
+THREE.WebGLShadowMap: Se ha eliminado PCFSoftShadowMap. Se utilizará PCFShadowMap en su lugar.
