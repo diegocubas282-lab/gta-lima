@@ -106,6 +106,16 @@ export default function App() {
     }
   }, [activeView, hud.gameOver]);
 
+  // Un botón que conserva el foco se vuelve a activar con Espacio o Enter,
+  // que son teclas del juego (p. ej., saltar reiniciaba la partida).
+  useEffect(() => {
+    const releaseFocus = (event: MouseEvent) => {
+      (event.target as Element).closest?.('button')?.blur();
+    };
+    window.addEventListener('click', releaseFocus);
+    return () => window.removeEventListener('click', releaseFocus);
+  }, []);
+
   const handleStart = () => {
     setActiveView('prototype');
     engineRef.current?.start();
