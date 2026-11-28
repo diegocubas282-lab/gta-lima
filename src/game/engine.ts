@@ -141,6 +141,7 @@ export class NuevaLimaEngine {
   private helicopterSpot!: THREE.Mesh;
 
   private frameId = 0;
+  private timeoutId = 0;
   private disposed = false;
   private lastHudPush = 0;
 
@@ -278,9 +279,11 @@ export class NuevaLimaEngine {
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl,
       powerPreference: 'high-performance',
+      failIfMajorPerformanceCaveat: false,
     });
     this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    // Balanced browser preset: cap DPR to avoid rendering millions of unnecessary pixels.
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isSoftwareGl ? 1 : 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
@@ -296,7 +299,7 @@ export class NuevaLimaEngine {
     pmrem.dispose();
 
     this.textures = createProceduralTextures(
-      this.renderer.capabilities.getMaxAnisotropy()
+      Math.min(this.renderer.capabilities.getMaxAnisotropy(), 4)
     );
 
     // 3-Point Outdoor Lighting
@@ -306,8 +309,8 @@ export class NuevaLimaEngine {
     this.dirLight = new THREE.DirectionalLight(0xe2e8f0, 1.15);
     this.dirLight.position.set(-280, 340, 180);
     this.dirLight.castShadow = !this.isSoftwareGl;
-    this.dirLight.shadow.mapSize.width = 2048;
-    this.dirLight.shadow.mapSize.height = 2048;
+    this.dirLight.shadow.mapSize.width = 1024;
+    this.dirLight.shadow.mapSize.height = 1024;
     this.dirLight.shadow.camera.near = 50;
     this.dirLight.shadow.camera.far = 1100;
     const d = 440;
@@ -1264,10 +1267,29 @@ export class NuevaLimaEngine {
   private onContextLost = (e: Event) => {
     e.preventDefault();
     cancelAnimationFrame(this.frameId);
+    clearTimeout(this.timeoutId);
+    this.frameId = 0;
+    this.timeoutId = 0;
+    this.showBanner('Gráficos pausados · esperando recuperar WebGL', 3);
+  };
+
+  private onWindowBlur = () => {
+    this.keys = {};
+    this.isMouseFiring = false;
+    this.isDraggingCam = false;
+    this.isAiming = false;
+    this.isAimToggle = false;
+    this.lastMouseX = null;
+    this.lastMouseY = null;
+    this.edgeTurnDir = 0;
+  };
+
+  private onVisibilityChange = () => {
+    if (document.hidden) this.onWindowBlur();
   };
 
   private onContextRestored = () => {
-    this.loop();
+    if (!this.disposed) this.loop();
   };
 
   private bindEvents() {
@@ -1279,6 +1301,8 @@ export class NuevaLimaEngine {
     window.addEventListener('wheel', this.onWheel, { passive: true });
     window.addEventListener('contextmenu', this.onContextMenu);
     window.addEventListener('resize', this.onResize);
+    window.addEventListener('blur', this.onWindowBlur);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
     this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored);
   }
@@ -1286,7 +1310,9 @@ export class NuevaLimaEngine {
   public dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
-    clearTimeout(this.frameId);
+    clearTimeout(this.timeoutId);
+    this.frameId = 0;
+    this.timeoutId = 0;
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('mousedown', this.onMouseDown);
@@ -1295,6 +1321,8 @@ export class NuevaLimaEngine {
     window.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('contextmenu', this.onContextMenu);
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('blur', this.onWindowBlur);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.timer.dispose();
@@ -2113,13 +2141,13 @@ export class NuevaLimaEngine {
       if (this.disposed) return;
       const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
       if (state === gl.UNSIGNALED) {
-        this.frameId = window.setTimeout(poll, 5);
+        this.timeoutId = window.setTimeout(poll, 5);
       } else {
         if (sync) gl.deleteSync(sync);
-        this.frameId = window.setTimeout(cb, 80);
+        this.timeoutId = window.setTimeout(cb, 33);
       }
     };
-    this.frameId = window.setTimeout(poll, 5);
+    this.timeoutId = window.setTimeout(poll, 5);
   }
 
   private updatePreviewCamera(dt: number) {
