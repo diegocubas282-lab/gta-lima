@@ -3568,7 +3568,8 @@ export class NuevaLimaEngine {
 
     if (this.mission && this.mission.type !== 'eliminate') {
       const dist = Math.hypot(this.px - this.mission.targetX, this.pz - this.mission.targetZ);
-      if (dist < 4.8) {
+      const deliveryReady = this.mission.type !== 'courier' || this.activeVehicle !== null;
+      if (dist < 4.8 && deliveryReady) {
         this.completeMission();
       }
     }
