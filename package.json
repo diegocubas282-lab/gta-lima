@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "electron:start": "npm run build && electron .",
-    "package:win": "npm run build && electron-builder --win nsis portable --x64",
+    "package:win": "npm run build && electron-builder --win nsis portable --x64 --publish never",
     "clean": "rm -rf dist release",
     "lint": "tsc --noEmit"
   },
@@ -56,11 +56,15 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
