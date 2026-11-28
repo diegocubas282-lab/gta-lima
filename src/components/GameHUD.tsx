@@ -265,8 +265,11 @@ export function GameHUD({
               <span className="font-semibold text-amber-300">{hud.mission.title}</span>
               <span className="font-mono-tabular text-slate-300">{hud.missionDistance} m</span>
             </div>
-            <div className="mt-0.5 flex items-center gap-2 text-[10px] text-slate-400">
+            <p className="mt-1 text-[10px] leading-relaxed text-slate-300">{hud.mission.description}</p>
+            <div className="mt-1 flex items-center gap-2 text-[10px] text-slate-400">
               <span>S/ {hud.mission.reward}</span>
+              {hud.mission.type === 'courier' && <span className="text-sky-300">· Entrega en vehículo</span>}
+              {hud.mission.type === 'checkpoint' && <span className="text-cyan-300">· Punto de control</span>}
               {hud.mission.type === 'eliminate' && (
                 <span className="text-rose-400">· Objetivos: {hud.mission.remainingTargets}</span>
               )}
