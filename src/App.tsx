@@ -78,14 +78,22 @@ export default function App() {
   const engineRef = useRef<NuevaLimaEngine | null>(null);
   const [hud, setHud] = useState<HUDState>(INITIAL_HUD);
   const [activeView, setActiveView] = useState<ActiveView>('prototype');
+  const [engineError, setEngineError] = useState<string | null>(null);
 
   useEffect(() => {
     const el = mountRef.current;
     if (!el) return;
-    const engine = new NuevaLimaEngine(el, setHud);
-    engineRef.current = engine;
+    let engine: NuevaLimaEngine | null = null;
+    try {
+      engine = new NuevaLimaEngine(el, setHud);
+      engineRef.current = engine;
+      setEngineError(null);
+    } catch (error) {
+      console.error('No se pudo iniciar el motor 3D de Nueva Lima City:', error);
+      setEngineError(error instanceof Error ? error.message : 'No se pudo inicializar WebGL.');
+    }
     return () => {
-      engine.dispose();
+      engine?.dispose();
       engineRef.current = null;
     };
   }, []);
@@ -188,7 +196,17 @@ export default function App() {
       </header>
 
       {/* 3D Playable Prototype HUD OR UE5 Engineering Panels */}
-      {activeView === 'prototype' ? (
+      {engineError ? (
+        <div role="alert" className="absolute inset-0 z-40 flex items-center justify-center bg-[#090d16] p-6 text-slate-100">
+          <div className="max-w-xl rounded-xl border border-rose-400/30 bg-[#111827] p-7 shadow-2xl">
+            <p className="text-xs font-semibold uppercase tracking-widest text-rose-300">Error de inicialización gráfica</p>
+            <h1 className="mt-2 text-2xl font-bold">No se pudo cargar el mundo 3D</h1>
+            <p className="mt-3 text-sm leading-6 text-slate-300">El navegador no pudo crear el contexto WebGL 2 necesario para el juego. Actualiza el navegador y los controladores gráficos, activa la aceleración por hardware y vuelve a cargar la página.</p>
+            <p className="mt-3 break-words rounded bg-black/30 p-3 font-mono text-xs text-rose-200">{engineError}</p>
+            <button type="button" onClick={() => window.location.reload()} className="mt-5 rounded-lg bg-amber-400 px-5 py-2 text-sm font-bold text-slate-950">Volver a intentar</button>
+          </div>
+        </div>
+      ) : activeView === 'prototype' ? (
         <GameHUD
           hud={hud}
           onStart={handleStart}
