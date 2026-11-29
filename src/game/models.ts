@@ -143,10 +143,10 @@ export function createPlayerModel(contactShadowTex: THREE.CanvasTexture): Player
   group.add(bodyPivot);
 
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0a578, roughness: 0.64 });
-  const jacketMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.58, metalness: 0.08 });
-  const innerTeeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.74 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 });
+  const jacketMat = new THREE.MeshStandardMaterial({ color: 0x647078, roughness: 0.88, metalness: 0.0 });
+  const innerTeeMat = new THREE.MeshStandardMaterial({ color: 0x252b30, roughness: 0.92 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x34495e, roughness: 0.9 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0xd6d4cc, roughness: 0.82 });
   const hairMat = new THREE.MeshStandardMaterial({ color: 0x181512, roughness: 0.82 });
   const shadeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.16, metalness: 0.78 });
 
@@ -155,6 +155,21 @@ export function createPlayerModel(contactShadowTex: THREE.CanvasTexture): Player
   torso.position.y = 1.15;
   torso.castShadow = true;
   bodyPivot.add(torso);
+
+  // Everyday Lima streetwear: compact hood and backpack silhouette.
+  const hood = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.065, 8, 16, Math.PI), jacketMat);
+  hood.position.set(0, 1.49, -0.105);
+  hood.rotation.x = Math.PI / 2;
+  hood.castShadow = true;
+  bodyPivot.add(hood);
+  const backpackMat = new THREE.MeshStandardMaterial({ color: 0x26343a, roughness: 0.94 });
+  const backpack = new THREE.Mesh(createBeveledBoxGeometry(0.34, 0.43, 0.16, 0.055, 3), backpackMat);
+  backpack.position.set(0, 1.18, -0.205);
+  backpack.castShadow = true;
+  bodyPivot.add(backpack);
+  const backpackPocket = new THREE.Mesh(createBeveledBoxGeometry(0.23, 0.16, 0.035, 0.018, 2), backpackMat);
+  backpackPocket.position.set(0, 1.08, -0.3);
+  bodyPivot.add(backpackPocket);
 
   const tee = new THREE.Mesh(createBeveledBoxGeometry(0.18, 0.48, 0.275, 0.03, 2), innerTeeMat);
   tee.position.set(0, 1.18, 0.01);
