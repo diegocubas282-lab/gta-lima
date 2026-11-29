@@ -125,6 +125,40 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   rCtx.fillRect(16, 0, 6, 512);
   rCtx.fillRect(490, 0, 6, 512);
 
+  // Fine road wear: hairline cracks, repaired seams and faint tyre scuffs.
+  rCtx.save();
+  rCtx.lineCap = 'round';
+  for (let i = 0; i < 34; i++) {
+    const sx = 18 + Math.random() * 476;
+    const sy = Math.random() * 512;
+    rCtx.beginPath();
+    rCtx.moveTo(sx, sy);
+    let cx = sx;
+    let cy = sy;
+    const segments = 2 + Math.floor(Math.random() * 4);
+    for (let j = 0; j < segments; j++) {
+      cx += (Math.random() - 0.5) * 26;
+      cy += 5 + Math.random() * 20;
+      rCtx.lineTo(cx, cy);
+    }
+    rCtx.strokeStyle = 'rgba(8, 11, 16, 0.34)';
+    rCtx.lineWidth = 0.7 + Math.random() * 1.2;
+    rCtx.stroke();
+  }
+  for (let i = 0; i < 16; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const radius = 8 + Math.random() * 22;
+    const stain = rCtx.createRadialGradient(x, y, 1, x, y, radius);
+    stain.addColorStop(0, 'rgba(9, 13, 20, 0.16)');
+    stain.addColorStop(1, 'rgba(9, 13, 20, 0)');
+    rCtx.fillStyle = stain;
+    rCtx.beginPath();
+    rCtx.ellipse(x, y, radius * 1.7, radius * 0.55, Math.random() * Math.PI, 0, Math.PI * 2);
+    rCtx.fill();
+  }
+  rCtx.restore();
+
   const road = new THREE.CanvasTexture(roadCanvas);
   road.colorSpace = THREE.SRGBColorSpace;
   road.wrapS = THREE.RepeatWrapping;
