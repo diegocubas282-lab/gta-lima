@@ -2791,10 +2791,11 @@ export class NuevaLimaEngine {
       // Vuelo sobre el Pacífico
       const a = part(0, 5);
       this.cinematicCaption = 'Después de escapar a España, Diego vuelve a su país.';
-      plane.position.set(lerp(-640, -520, a), 85, lerp(80, -140, a));
-      plane.rotation.set(0.02, 2.65, Math.sin(t) * 0.04);
-      cam.set(plane.position.x - 38, 94, plane.position.z + 22);
-      this.camera.lookAt(plane.position.x + 8, 82, plane.position.z - 6);
+      // Aproximación aérea alta desde el Pacífico hasta el eje de pista; supera los edificios.
+      plane.position.set(lerp(-640, -130, a), 190, lerp(80, -1000, a));
+      plane.rotation.set(0.02, THREE.MathUtils.lerp(2.65, 0, a), Math.sin(t) * 0.025);
+      cam.set(plane.position.x - 42, 207, plane.position.z + 28);
+      this.camera.lookAt(plane.position.x + 8, 184, plane.position.z - 12);
     } else if (t < 10) {
       // Aterrizaje en el aeropuerto
       const a = part(5, 10);
