@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildSierra, SIERRA_VILLAGES } from './sierra';
+import { buildRiverSource } from './river';
 import { buildHills, hillHeightAt } from './terrain';
 import type { ProceduralTextures } from './textures';
 import type {
@@ -212,7 +213,7 @@ export const ROADWORK_ZONES: Array<{ x: number; z: number; radius: number; label
 export const RIMAC_BRIDGE_XS = [-130, 0, 130, 260];
 
 export function isOnBridge(x: number, z: number): boolean {
-  if (z < -408 || z > -352) return false;
+  if (z < -416 || z > -344) return false;
   return RIMAC_BRIDGE_XS.some((bx) => Math.abs(x - bx) < 16);
 }
 
@@ -450,6 +451,7 @@ export function buildLimaWorld(
   scene.add(sky);
   buildHills(scene, textures.grass, groundHeightAt);
   buildSierra(scene, addCollider);
+  buildRiverSource(scene, textures.ocean, groundHeightAt);
 
   const sunGeo = new THREE.PlaneGeometry(340, 340);
   const sunMat = new THREE.MeshBasicMaterial({
@@ -518,15 +520,23 @@ export function buildLimaWorld(
     roughnessMap: textures.concreteRoughness,
     roughness: 0.88,
   });
-  [-407, -353].forEach((bz, idx) => {
-    const bGeo = new THREE.BoxGeometry(710, 4, 16);
-    applyWorldBoxUVs(bGeo, 710, 4, 16, 14, 14);
-    const bank = new THREE.Mesh(bGeo, bankMat);
-    bank.position.set(58, -3.6, bz);
-    bank.rotation.x = idx === 0 ? -0.45 : 0.45;
-    bank.receiveShadow = true;
-    scene.add(bank);
-  });
+  // Orillas en rampa que bajan al cauce, interrumpidas en cada puente para no tapar la pista
+  const bankEnds = [-297, ...RIMAC_BRIDGE_XS.flatMap((bx) => [bx - 15, bx + 15]), 413];
+  for (let i = 0; i < bankEnds.length; i += 2) {
+    const from = bankEnds[i];
+    const width = bankEnds[i + 1] - from;
+    [[-414, -400], [-346, -360]].forEach(([top, bottom]) => {
+      const run = bottom - top;
+      const len = Math.hypot(run, 7.2);
+      const geo = new THREE.BoxGeometry(width, 0.4, len);
+      applyWorldBoxUVs(geo, width, 0.4, len, 14, 14);
+      const bank = new THREE.Mesh(geo, bankMat);
+      bank.position.set(from + width / 2, -3.8, (top + bottom) / 2);
+      bank.rotation.x = Math.sign(run) * Math.atan2(7.2, Math.abs(run));
+      bank.receiveShadow = true;
+      scene.add(bank);
+    });
+  }
 
   // 2b. Zona 4: Cerro Hillside Terraces & Climbable Concrete Stairs (x > 405, smoothed vertex normals)
   const cerroHillGeo = new THREE.PlaneGeometry(85, 1380, 14, 68);
@@ -781,7 +791,7 @@ export function buildLimaWorld(
       scene.add(rMesh);
 
       const deck = new THREE.Mesh(
-        new THREE.BoxGeometry(30, 1.4, 62),
+        new THREE.BoxGeometry(30, 1.4, 72),
         concreteRoofMat
       );
       deck.position.set(rx, -0.7, -380);

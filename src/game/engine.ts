@@ -51,6 +51,7 @@ import {
 import { HILLS_MAX_X } from './terrain';
 import { mergeStaticMeshes } from './optimize';
 import { createAirliner, PROLOGUE_DURATION } from './cinematic';
+import { CARJACK_DURATION, createDoor, disposeDoor, type Carjack } from './carjack';
 import { laneStart, nearestRoute, reverseRoute, steer, type Route } from './traffic';
 
 interface Projectile {
@@ -164,6 +165,9 @@ export class NuevaLimaEngine {
   private grounded = true;
   private sunOffset = new THREE.Vector3(-280, 340, 180);
   private airliner: THREE.Group | null = null;
+  private carjack: Carjack | null = null;
+  /** Vehículos sin conductor: se quedan estacionados. */
+  private emptied = new Set<number>();
   private frameAvg = 1 / 60;
   private qualityTimer = 0;
   private routes = new Map<number, Route>();
@@ -785,6 +789,7 @@ export class NuevaLimaEngine {
     this.pauseMenuOpen = false;
     this.cinematicActive = false;
     this.endPrologue();
+    this.cancelCarjack();
     this.activeVehicle = null;
     this.playerRig.group.visible = true;
     this.playerRig.bodyPivot.rotation.set(0, 0, 0);
@@ -1117,7 +1122,7 @@ export class NuevaLimaEngine {
       return;
     }
 
-    if (this.supplyMenuOpen || this.pauseMenuOpen) return;
+    if (this.supplyMenuOpen || this.pauseMenuOpen || this.carjack) return;
 
     if (e.code === 'Tab') {
       e.preventDefault();
@@ -1448,18 +1453,104 @@ export class NuevaLimaEngine {
     if (nearest) {
       this.inCover = false;
       this.isSwimming = false;
+      this.isAiming = false;
+      this.isAimToggle = false;
+      this.isMouseFiring = false;
       this.playerRig.bodyPivot.rotation.set(0, 0, 0);
-      this.activeVehicle = nearest;
-      this.activeVehicle.isPoliceChaser = false;
-      this.playerRig.group.visible = false;
-      this.camDist = 7.8;
-      soundEngine.playEnterVehicle();
-      this.showBanner(`Conduciendo: ${nearest.name}`, 2.0);
-      if (nearest.type === 'police' && this.wanted < 2) {
-        this.raiseWanted(2);
-      }
-      this.pushHUD(true);
+      nearest.isPoliceChaser = false;
+      nearest.speed = 0;
+      nearest.vx = 0;
+      nearest.vz = 0;
+      this.carjack = {
+        vehicle: nearest,
+        time: 0,
+        startX: this.px,
+        startZ: this.pz,
+        occupied: !this.emptied.has(nearest.id),
+        ejected: false,
+        door: createDoor(nearest),
+      };
     }
+  }
+
+  /** Caminar a la puerta, abrirla, sacar al conductor y subir. */
+  private updateCarjack(dt: number) {
+    const job = this.carjack!;
+    const v = job.vehicle;
+    if (v.isDestroyed) {
+      this.cancelCarjack();
+      return;
+    }
+    job.time += dt;
+    v.mesh.position.set(v.x, v.y, v.z);
+    v.mesh.rotation.y = v.angle;
+    const t = job.time;
+    const lerp = THREE.MathUtils.lerp;
+    const part = (from: number, to: number) => THREE.MathUtils.smoothstep(t, from, to);
+    const rig = this.playerRig;
+    // Lado del conductor
+    const sideX = Math.cos(v.angle);
+    const sideZ = -Math.sin(v.angle);
+    const doorX = v.x + sideX * (v.halfWidth + 0.75);
+    const doorZ = v.z + sideZ * (v.halfWidth + 0.75);
+
+    const walk = part(0, 0.4);
+    const climb = part(1.0, CARJACK_DURATION);
+    this.px = lerp(lerp(job.startX, doorX, walk), v.x, climb);
+    this.pz = lerp(lerp(job.startZ, doorZ, walk), v.z, climb);
+    this.py = groundHeightAt(this.px, this.pz);
+    this.pvx = 0;
+    this.pvz = 0;
+    this.pAngle = Math.atan2(-sideX, -sideZ);
+    rig.group.position.set(this.px, this.py, this.pz);
+    rig.group.rotation.y = this.pAngle;
+    rig.bodyPivot.position.y = -0.45 * climb;
+    rig.bodyPivot.rotation.x = 0.35 * climb;
+    const stride = walk < 1 ? Math.sin(t * 22) * 0.7 : 0;
+    rig.leftLegPivot.rotation.x = stride;
+    rig.rightLegPivot.rotation.x = -stride;
+    const pull = part(0.35, 0.55) - part(0.85, 1.05);
+    rig.leftArmPivot.rotation.x = -1.5 * pull;
+    rig.rightArmPivot.rotation.x = -1.5 * pull;
+    if (job.door) job.door.rotation.y = -1.15 * (part(0.4, 0.65) - part(1.3, CARJACK_DURATION));
+
+    if (job.occupied && !job.ejected && t >= 0.65) {
+      job.ejected = true;
+      this.emptied.add(v.id);
+      const driver = this.spawnEnemy('citizen', v.x + sideX * (v.halfWidth + 1.8), v.z + sideZ * (v.halfWidth + 1.8));
+      driver.vx = sideX * 9;
+      driver.vz = sideZ * 9;
+      driver.staggerTimer = 0.9;
+      driver.alertScore = 100;
+      driver.behaviorState = 'fleeing';
+      soundEngine.playCollision(0.35);
+      this.showBanner('¡Oye, mi carro!', 1.6);
+    }
+    if (t >= CARJACK_DURATION) this.enterVehicle(v);
+  }
+
+  private cancelCarjack() {
+    if (!this.carjack) return;
+    disposeDoor(this.carjack.door);
+    this.carjack = null;
+    const rig = this.playerRig;
+    rig.bodyPivot.position.y = 0;
+    rig.bodyPivot.rotation.set(0, 0, 0);
+    for (const limb of [rig.leftArmPivot, rig.rightArmPivot, rig.leftLegPivot, rig.rightLegPivot]) limb.rotation.x = 0;
+  }
+
+  private enterVehicle(v: VehicleEntity) {
+    this.cancelCarjack();
+    this.emptied.add(v.id);
+    this.activeVehicle = v;
+    this.playerRig.group.visible = false;
+    this.camDist = 7.8;
+    soundEngine.playEnterVehicle();
+    this.showBanner(`Conduciendo: ${v.name}`, 2.0);
+    if (v.type === 'police' && this.wanted < 2) {
+      this.raiseWanted(2);
+    }
+    this.pushHUD(true);
   }
 
   // =========================================================
@@ -1565,7 +1656,7 @@ export class NuevaLimaEngine {
   }
 
   private tryFireWeapon() {
-    if (this.fireCooldown > 0 || this.isReloading || this.isSwimming || this.freeCamera || this.weaponWheelOpen || this.supplyMenuOpen || this.pauseMenuOpen || this.cinematicActive) return;
+    if (this.carjack || this.fireCooldown > 0 || this.isReloading || this.isSwimming || this.freeCamera || this.weaponWheelOpen || this.supplyMenuOpen || this.pauseMenuOpen || this.cinematicActive) return;
     const spec = WEAPONS_BY_ID[this.currentWeaponId];
     const ws = this.weapons.find((w) => w.id === this.currentWeaponId)!;
     this.weaponHudTimer = 3.8;
@@ -2479,7 +2570,9 @@ export class NuevaLimaEngine {
       if (this.isMouseFiring && WEAPONS_BY_ID[this.currentWeaponId].fireMode === 'auto') {
         this.tryFireWeapon();
       }
-      if (!this.activeVehicle) {
+      if (this.carjack) {
+        this.updateCarjack(simDt);
+      } else if (!this.activeVehicle) {
         this.updatePlayerOnFoot(simDt, elapsed);
       } else {
         this.updatePlayerDriving(simDt);
@@ -3033,7 +3126,14 @@ export class NuevaLimaEngine {
     }
 
     for (const v of this.vehicles) {
-      if (v === this.activeVehicle || v.isDestroyed) continue;
+      if (v === this.activeVehicle || v === this.carjack?.vehicle || v.isDestroyed) continue;
+
+      if (this.emptied.has(v.id) && !(v.isPoliceChaser && this.wanted > 0)) {
+        v.speed = 0;
+        v.y = groundHeightAt(v.x, v.z);
+        v.mesh.position.set(v.x, v.y, v.z);
+        continue;
+      }
 
       if (v.isPoliceChaser && this.wanted > 0) {
         const dx = this.px - v.x;

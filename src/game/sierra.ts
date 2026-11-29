@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hillHeightAt, roadDistanceAt, HILL_LOOP } from './terrain';
+import { hillHeightAt, roadDistanceAt, HILL_LOOP, MOUNTAIN } from './terrain';
 
 type AddCollider = (x: number, y: number, z: number, w: number, h: number, d: number, tag: string) => void;
 
@@ -33,7 +33,8 @@ export function buildSierra(scene: THREE.Scene, addCollider: AddCollider) {
   };
   const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) =>
     add(new THREE.BoxGeometry(w, h, d), m, x, y, z);
-  const free = (x: number, z: number, margin: number) => roadDistanceAt(x, z) > margin;
+  const free = (x: number, z: number, margin: number) =>
+    roadDistanceAt(x, z) > margin && !(x < MOUNTAIN.x + 10 && Math.abs(z - MOUNTAIN.z) < 32);
   // Base en el punto más bajo de la huella para que nada quede flotando
   const lowest = (x: number, z: number, w: number, d: number) =>
     Math.min(...[-1, 1].flatMap((i) => [-1, 1].map((j) => hillHeightAt(x + (i * w) / 2, z + (j * d) / 2))));

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { MapWaypoint, MinimapBlip, MissionState } from '../game/types';
-import { HILL_LINKS, HILL_LOOP } from '../game/terrain';
+import { HILL_LINKS, HILL_LOOP, MOUNTAIN } from '../game/terrain';
 import { ROADWORK_ZONES } from '../game/world';
 
 interface MinimapProps {
@@ -128,6 +128,16 @@ export function Minimap({
       ctx.lineTo(cerroX, ly);
       ctx.stroke();
     });
+
+    // Nacimiento del río en la montaña
+    ctx.strokeStyle = '#075985';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    const spring = toLocal(MOUNTAIN.x - 18, MOUNTAIN.z);
+    const mouth = toLocal(402, MOUNTAIN.z);
+    ctx.moveTo(spring.x, spring.y);
+    ctx.lineTo(mouth.x, mouth.y);
+    ctx.stroke();
 
     // Carreteras de los cerros
     ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)';

@@ -23,7 +23,7 @@ import type {
   WeatherMode,
 } from '../game/types';
 import { WEAPONS_BY_ID } from '../game/weapons';
-import { HILL_LINKS, HILL_LOOP } from '../game/terrain';
+import { HILL_LINKS, HILL_LOOP, MOUNTAIN } from '../game/terrain';
 import { ROADWORK_ZONES, getDistrictName } from '../game/world';
 
 interface PauseMapMenuProps {
@@ -189,6 +189,16 @@ export function PauseMapMenu({
     const smpTL = toPx(24, -571);
     const smpBR = toPx(106, -489);
     ctx.fillRect(smpTL.x, smpTL.y, smpBR.x - smpTL.x, smpBR.y - smpTL.y);
+
+    // Nacimiento del río en la montaña
+    ctx.strokeStyle = '#075985';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    const spring = toPx(MOUNTAIN.x - 18, MOUNTAIN.z);
+    const mouth = toPx(402, MOUNTAIN.z);
+    ctx.moveTo(spring.x, spring.y);
+    ctx.lineTo(mouth.x, mouth.y);
+    ctx.stroke();
 
     // Carreteras de los cerros
     ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)';

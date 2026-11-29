@@ -71,6 +71,12 @@ function sampleLine(line: Pt[]) {
 sampleLine([...HILL_LOOP, HILL_LOOP[0]]);
 HILL_LINKS.forEach((l) => sampleLine([...l.points, HILL_LOOP[l.loopIndex]]));
 
+/** Montaña donde nace el río. */
+export const MOUNTAIN = { x: 640, z: -380, radius: 130, height: 72 };
+const mountainRise = (x: number, z: number) =>
+  MOUNTAIN.height *
+  Math.pow(Math.max(0, 1 - Math.hypot(x - MOUNTAIN.x, z - MOUNTAIN.z) / MOUNTAIN.radius), 1.4);
+
 const cols = Math.ceil((HILLS_MAX_X - HILLS_MIN_X) / CELL) + 1;
 const rows = Math.ceil((HILLS_MAX_Z - HILLS_MIN_Z) / CELL) + 1;
 const roadDist = new Float32Array(cols * rows).fill(1e9);
@@ -99,7 +105,8 @@ for (let r = 0; r < rows; r++) {
   for (let c = 0; c < cols; c++) {
     const i = r * cols + c;
     const x = HILLS_MIN_X + c * CELL;
-    const natural = BASE_Y + fadeIn(x) * rawHills(x, HILLS_MIN_Z + r * CELL);
+    const z = HILLS_MIN_Z + r * CELL;
+    const natural = BASE_Y + fadeIn(x) * rawHills(x, z) + mountainRise(x, z);
     const blend = THREE.MathUtils.smoothstep(roadDist[i], 13, REACH);
     heights[i] = roadDist[i] > REACH ? natural : THREE.MathUtils.lerp(roadY[i], natural, blend);
   }
@@ -141,9 +148,18 @@ export function buildHills(
     uv.setXY(i, pos.getX(i) / 18, pos.getZ(i) / 18);
   }
   geo.computeVertexNormals();
+  // Cumbre rocosa
+  const colors = new Float32Array(pos.count * 3);
+  const grass = new THREE.Color(0xc9d1a8);
+  const stone = new THREE.Color(0x9a928a);
+  const tone = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    tone.copy(grass).lerp(stone, THREE.MathUtils.smoothstep(pos.getY(i), 52, 72)).toArray(colors, i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   const ground = new THREE.Mesh(
     geo,
-    new THREE.MeshStandardMaterial({ map: groundTexture, color: 0xc9d1a8, roughness: 0.96 })
+    new THREE.MeshStandardMaterial({ map: groundTexture, vertexColors: true, roughness: 0.96 })
   );
   ground.receiveShadow = true;
   scene.add(ground);
@@ -203,7 +219,7 @@ export function buildHills(
     const z = HILLS_MIN_Z + 10 + ((i * 0.754877) % 1) * (d - 20);
     const c = Math.round((x - HILLS_MIN_X) / CELL);
     const r = Math.round((z - HILLS_MIN_Z) / CELL);
-    if (roadDist[r * cols + c] < 18) continue;
+    if (roadDist[r * cols + c] < 18 || (x < MOUNTAIN.x && Math.abs(z - MOUNTAIN.z) < 30)) continue;
     m.makeTranslation(x, hillHeightAt(x, z) + 3.2, z);
     trees.setMatrixAt(placed++, m);
   }
