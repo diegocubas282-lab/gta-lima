@@ -64,7 +64,7 @@ function sampleLine(line: Pt[]) {
   for (let i = 0; i + 1 < line.length; i++) {
     const [ax, az] = line[i];
     const [bx, bz] = line[i + 1];
-    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 4);
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2);
     for (let s = 0; s < n; s++) roadSamples.push([ax + ((bx - ax) * s) / n, az + ((bz - az) * s) / n]);
   }
 }
@@ -81,7 +81,7 @@ const cols = Math.ceil((HILLS_MAX_X - HILLS_MIN_X) / CELL) + 1;
 const rows = Math.ceil((HILLS_MAX_Z - HILLS_MIN_Z) / CELL) + 1;
 const roadDist = new Float32Array(cols * rows).fill(1e9);
 const roadY = new Float32Array(cols * rows);
-const REACH = 48;
+const REACH = 58;
 for (const [sx, sz] of roadSamples) {
   const y = roadHeight(sx, sz);
   const c0 = Math.max(0, Math.floor((sx - REACH - HILLS_MIN_X) / CELL));
@@ -107,7 +107,7 @@ for (let r = 0; r < rows; r++) {
     const x = HILLS_MIN_X + c * CELL;
     const z = HILLS_MIN_Z + r * CELL;
     const natural = BASE_Y + fadeIn(x) * rawHills(x, z) + mountainRise(x, z);
-    const blend = THREE.MathUtils.smoothstep(roadDist[i], 13, REACH);
+    const blend = THREE.MathUtils.smoothstep(roadDist[i], 15, REACH);
     heights[i] = roadDist[i] > REACH ? natural : THREE.MathUtils.lerp(roadY[i], natural, blend);
   }
 }
@@ -201,8 +201,10 @@ export function buildHills(
     ...HILL_LINKS.map((l): Pt[] => [[405, l.cityZ], ...l.points, HILL_LOOP[l.loopIndex]]),
   ];
   lines.forEach((line) => {
-    ribbon(line, 18, 0.2, asphalt);
-    ribbon(line, 0.35, 0.28, paint);
+    // Lift the asphalt slightly above the sampled terrain to prevent grass z-fighting
+    // and small green wedges showing through at tight hill-road junctions.
+    ribbon(line, 18, 0.62, asphalt);
+    ribbon(line, 0.35, 0.70, paint);
   });
 
   // Árboles para dar escala y referencia a las distancias
