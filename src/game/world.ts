@@ -630,9 +630,10 @@ export function buildLimaWorld(
       const t = THREE.MathUtils.clamp((lx + 26) / 52, 0, 1);
       const smoothSlope = t * t * (3 - 2 * t);
       const strata = Math.sin(lz * 0.045 + t * 5.0) * 0.65 * Math.sin(t * Math.PI);
-      // After rotateX(-PI/2), local Z maps to world height (Y).
-      // Writing the slope into local Y was turning the terrain into a vertical wall.
-      clPos.setZ(i, 24 - smoothSlope * 24 - strata);
+      // PlaneGeometry starts in XY. After rotateX(-PI/2), its local Y
+      // becomes world Z and local Z becomes world Y. Set local Y to form
+      // the cross-section slope in world height without distorting the cliff length.
+      clPos.setY(i, 24 - smoothSlope * 24 - strata);
       clUv.setXY(i, (lx + 26) / 14, (lz + cz) / 14);
     }
     cliffGeo.computeVertexNormals();
@@ -649,8 +650,8 @@ export function buildLimaWorld(
       const lx = gPos.getX(i);
       const lz = gPos.getZ(i);
       const t = THREE.MathUtils.clamp((lx + 12) / 24, 0, 1);
-      // Keep the grassy shoulder on the same sloped terrain surface.
-      gPos.setZ(i, 12 - t * 12.1 - Math.sin(lz * 0.05) * 0.35);
+      // Match the cliff slope: local Y maps to world height after rotation.
+      gPos.setY(i, 12 - t * 12.1 - Math.sin(lz * 0.05) * 0.35);
       gUv.setXY(i, (lx + 12) / 12, (lz + cz) / 12);
     }
     gGeo.computeVertexNormals();
