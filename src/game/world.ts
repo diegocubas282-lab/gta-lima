@@ -867,6 +867,33 @@ export function buildLimaWorld(
     scene.add(rMesh);
   });
 
+  // 7a. Diagonal connectors: secondary avenues linking irregular Lima blocks.
+  const diagonalRoadMat = new THREE.MeshStandardMaterial({
+    map: vRoadTex,
+    normalMap: vRoadNorm,
+    normalScale: new THREE.Vector2(0.48, 0.48),
+    roughnessMap: vRoadRough,
+    roughness: 0.68,
+    metalness: 0.12,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  roadMaterials.push(diagonalRoadMat);
+  const diagonalRoutes: Array<{ x: number; z: number; length: number; angle: number }> = [
+    { x: 47.5, z: -75, length: 620, angle: Math.PI / 4.05 },
+    { x: 45, z: -550, length: 520, angle: Math.PI / 4.9 },
+    { x: 45, z: -75, length: 520, angle: -Math.PI / 3.15 },
+  ];
+  diagonalRoutes.forEach((route) => {
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(22, route.length), diagonalRoadMat);
+    road.rotation.x = -Math.PI / 2;
+    road.rotation.y = route.angle;
+    road.position.set(route.x, 0.095, route.z);
+    road.receiveShadow = true;
+    scene.add(road);
+  });
+
   // 7b. Rompe-muelles (Speed bumps) across Lima & SMP streets
   const bumpMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.65 });
   SPEED_BUMPS.forEach((sb) => {
