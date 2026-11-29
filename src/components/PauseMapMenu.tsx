@@ -115,7 +115,7 @@ export function PauseMapMenu({
   onOpenSupplyMenu,
 }: PauseMapMenuProps) {
   const [tab, setTab] = useState<PauseMenuTab>('map');
-  const [zoom, setZoom] = useState(1.1);
+  const [zoom, setZoom] = useState(0.95);
   const [pan, setPan] = useState<{ x: number; z: number }>({
     x: 40,
     z: -240,
@@ -254,6 +254,50 @@ export function PauseMapMenu({
     ctx.moveTo(l1A.x, l1A.y);
     ctx.lineTo(l1B.x, l1B.y);
     ctx.stroke();
+    ctx.restore();
+
+    // Diagonal urban avenues connecting the grid like Lima's irregular street network.
+    const diagonalAvenues: Array<Array<[number, number]>> = [
+      [[-285, 270], [-205, 190], [-115, 95], [-20, 5], [75, -95], [170, -205], [270, -315], [380, -420]],
+      [[-300, -790], [-205, -715], [-105, -645], [-5, -575], [95, -505], [195, -435], [300, -365], [390, -315]],
+      [[-265, -260], [-175, -205], [-75, -145], [25, -85], [125, -25], [225, 35], [360, 115]],
+    ];
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.72)';
+    ctx.lineWidth = Math.max(2, 5.5 * zoom);
+    diagonalAvenues.forEach((line) => {
+      ctx.beginPath();
+      line.forEach(([x, z], i) => {
+        const p = toPx(x, z);
+        if (i) ctx.lineTo(p.x, p.y);
+        else ctx.moveTo(p.x, p.y);
+      });
+      ctx.stroke();
+    });
+
+    // Línea 2 underground: dashed violet route with station dots.
+    const line2 = [[-250, -690], [-145, -620], [-35, -550], [75, -480], [185, -410], [295, -340]] as Array<[number, number]>;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.95)';
+    ctx.lineWidth = Math.max(2, 3.2 * zoom);
+    ctx.setLineDash([9, 6]);
+    ctx.beginPath();
+    line2.forEach(([x, z], i) => {
+      const p = toPx(x, z);
+      if (i) ctx.lineTo(p.x, p.y);
+      else ctx.moveTo(p.x, p.y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+    line2.forEach(([x, z], i) => {
+      const p = toPx(x, z);
+      ctx.fillStyle = '#e9d5ff';
+      ctx.strokeStyle = '#6b21a8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(3, 4.2 * zoom), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
     ctx.restore();
 
     // Roadworks
@@ -518,14 +562,14 @@ export function PauseMapMenu({
               <div className="relative flex min-h-[380px] flex-col overflow-hidden rounded-xl border border-white/12 bg-[#09101c]">
                 <canvas
                   ref={canvasRef}
-                  width={840}
-                  height={560}
+                  width={1200}
+                  height={800}
                   onPointerDown={handleCanvasPointerDown}
                   onPointerMove={handleCanvasPointerMove}
                   onPointerUp={handleCanvasPointerUp}
                   onWheel={(e) => {
                     e.preventDefault();
-                    setZoom((z) => Math.max(0.85, Math.min(3.2, z - e.deltaY * 0.0015)));
+                    setZoom((z) => Math.max(0.55, Math.min(3.6, z - e.deltaY * 0.0015)));
                   }}
                   className="h-full w-full cursor-crosshair object-contain"
                 />
@@ -534,7 +578,7 @@ export function PauseMapMenu({
                 <div className="absolute right-3 top-3 flex flex-col gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => Math.min(3.2, z + 0.35))}
+                    onClick={() => setZoom((z) => Math.min(3.6, z + 0.35))}
                     className="rounded-md border border-white/15 bg-[#0b101b] p-2 text-slate-200 hover:text-white"
                     title="Acercar"
                   >
@@ -542,7 +586,7 @@ export function PauseMapMenu({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => Math.max(0.85, z - 0.35))}
+                    onClick={() => setZoom((z) => Math.max(0.55, z - 0.35))}
                     className="rounded-md border border-white/15 bg-[#0b101b] p-2 text-slate-200 hover:text-white"
                     title="Alejar"
                   >
@@ -551,7 +595,7 @@ export function PauseMapMenu({
                   <button
                     type="button"
                     onClick={() => {
-                      setZoom(1.2);
+                      setZoom(1.15);
                       setPan({ x: hud.playerX, z: hud.playerZ });
                     }}
                     className="rounded-md border border-white/15 bg-[#0b101b] p-2 text-slate-200 hover:text-white"
