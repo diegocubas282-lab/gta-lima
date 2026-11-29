@@ -1064,6 +1064,121 @@ export class NuevaLimaEngine {
     this.buySupplyItem('tactical_pack');
   }
 
+  private executeCheatCommand(rawCommand: string) {
+    const command = rawCommand.trim().toUpperCase().replace(/\\s+/g, '');
+    switch (command) {
+      case 'SALUD':
+        this.health = this.maxHealth;
+        this.gameOver = false;
+        this.showBanner('Comando SALUD: vida restaurada al 100%', 2.5);
+        break;
+      case 'ARMADURA':
+      case 'BLINDAJE':
+        this.armor = this.maxArmor;
+        this.showBanner('Comando ARMADURA: blindaje al 100%', 2.5);
+        break;
+      case 'DINERO':
+      case 'PLATA':
+        this.money += 5000;
+        this.showBanner('Comando DINERO: +S/ 5,000', 2.5);
+        break;
+      case 'REPARAR':
+        this.repairVehicleAtWorkshop();
+        break;
+      case 'GUARDAR':
+        this.saveGameAtJato();
+        break;
+      case 'CARGAR':
+        this.loadGameAtJato();
+        break;
+      default:
+        this.showBanner('Comando no reconocido. Prueba SALUD, ARMADURA, DINERO, REPARAR, GUARDAR o CARGAR.', 3.5);
+        break;
+    }
+    this.pushHUD(true);
+  }
+
+  private repairVehicleAtWorkshop() {
+    if (!this.activeVehicle) {
+      this.showBanner('Taller Lima: primero sube a un vehículo.', 2.2);
+      return;
+    }
+    if (Math.hypot(this.activeVehicle.x - 130, this.activeVehicle.z + 300) > 12) {
+      this.showBanner('Acércate al marcador del Taller Lima para reparar.', 2.4);
+      return;
+    }
+    this.activeVehicle.hp = this.activeVehicle.maxHp;
+    this.activeVehicle.isDestroyed = false;
+    this.activeVehicle.mesh.visible = true;
+    this.activeVehicle.speed = 0;
+    this.showBanner('Taller Lima: vehículo reparado al 100%', 2.5);
+    soundEngine.playPickup();
+    this.pushHUD(true);
+  }
+
+  private saveGameAtJato() {
+    try {
+      const save = {
+        version: 1,
+        px: this.px,
+        pz: this.pz,
+        health: this.health,
+        armor: this.armor,
+        stamina: this.stamina,
+        nitro: this.nitro,
+        money: this.money,
+        bankMoney: this.bankMoney,
+        score: this.score,
+        kills: this.kills,
+        missionsCompleted: this.missionsCompleted,
+        missionIdCounter: this.missionIdCounter,
+        weather: this.weather,
+        timeOfDayHours: this.timeOfDayHours,
+      };
+      localStorage.setItem('nueva-lima-city-save-v1', JSON.stringify(save));
+      this.showBanner('JATO: partida guardada correctamente.', 2.5);
+      soundEngine.playPickup();
+    } catch {
+      this.showBanner('No se pudo guardar. Revisa el almacenamiento del navegador.', 3);
+    }
+  }
+
+  private loadGameAtJato() {
+    try {
+      const raw = localStorage.getItem('nueva-lima-city-save-v1');
+      if (!raw) {
+        this.showBanner('JATO: todavía no tienes una partida guardada.', 2.5);
+        return;
+      }
+      const save = JSON.parse(raw) as Record<string, unknown>;
+      const numberValue = (key: string, fallback: number) =>
+        typeof save[key] === 'number' && Number.isFinite(save[key]) ? save[key] as number : fallback;
+      this.px = THREE.MathUtils.clamp(numberValue('px', 65), -640, HILLS_MAX_X - 12);
+      this.pz = THREE.MathUtils.clamp(numberValue('pz', 48), -890, 430);
+      this.py = groundHeightAt(this.px, this.pz);
+      this.pvx = this.pvy = this.pvz = 0;
+      this.health = THREE.MathUtils.clamp(numberValue('health', this.maxHealth), 1, this.maxHealth);
+      this.armor = THREE.MathUtils.clamp(numberValue('armor', 50), 0, this.maxArmor);
+      this.stamina = THREE.MathUtils.clamp(numberValue('stamina', 100), 0, 100);
+      this.nitro = THREE.MathUtils.clamp(numberValue('nitro', 100), 0, 100);
+      this.money = Math.max(0, numberValue('money', 450));
+      this.bankMoney = Math.max(0, numberValue('bankMoney', 1200));
+      this.score = Math.max(0, numberValue('score', 0));
+      this.kills = Math.max(0, numberValue('kills', 0));
+      this.missionsCompleted = Math.max(0, numberValue('missionsCompleted', 0));
+      this.missionIdCounter = Math.max(1, Math.floor(numberValue('missionIdCounter', 1)));
+      this.activeVehicle = null;
+      this.playerRig.group.visible = true;
+      this.playerRig.group.position.set(this.px, this.py, this.pz);
+      this.applyWeatherVisuals(this.weather);
+      this.showBanner('JATO: partida cargada. ¡Bienvenido de vuelta!', 2.8);
+      soundEngine.playPickup();
+      this.pushHUD(true);
+    } catch {
+      this.showBanner('La partida guardada está dañada o no es compatible.', 3);
+    }
+  }
+
   private pushNotification(text: string, accent: 'info' | 'warning' | 'success' = 'info') {
     this.notifications.unshift({ id: this.nextNotifId++, text, accent, ttl: 4.0 });
     if (this.notifications.length > 3) {
@@ -1084,6 +1199,13 @@ export class NuevaLimaEngine {
     this.keys[e.code] = true;
     if (!this.started || this.gameOver) return;
     soundEngine.unlock();
+
+    if (e.code === 'F10' && !e.repeat) {
+      e.preventDefault();
+      const command = window.prompt('Comandos de Nueva Lima City: SALUD, ARMADURA, DINERO, REPARAR, GUARDAR, CARGAR');
+      if (command) this.executeCheatCommand(command);
+      return;
+    }
 
     if (this.cinematicActive) {
       if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') && !e.repeat) {
@@ -1567,11 +1689,17 @@ export class NuevaLimaEngine {
   }
 
   private interactInteriorOrDoor() {
-    if (this.activeVehicle || this.freeCamera) return;
+    if (this.freeCamera) return;
+    if (this.activeVehicle && Math.hypot(this.activeVehicle.x - 130, this.activeVehicle.z + 300) < 12) {
+      this.repairVehicleAtWorkshop();
+      return;
+    }
+    if (this.activeVehicle) return;
     for (const spot of this.world.interiorLootSpots) {
       if (spot.cooldown > 0) continue;
       if (Math.hypot(spot.x - this.px, spot.z - this.pz) < 2.6) {
         if (spot.kind === 'stash') {
+          this.saveGameAtJato();
           const deposited = this.money;
           this.bankMoney += deposited;
           this.money = 0;
@@ -1581,8 +1709,8 @@ export class NuevaLimaEngine {
           soundEngine.playPickup();
           this.pushNotification(
             deposited > 0
-              ? `Refugio: S/ ${deposited} guardados y salud restaurada`
-              : 'Refugio: Salud y chaleco restaurados',
+              ? `JATO: partida guardada, S/ ${deposited} depositados y salud restaurada`
+              : 'JATO: partida guardada, salud y chaleco restaurados',
             'success'
           );
         } else {
@@ -3895,7 +4023,12 @@ export class NuevaLimaEngine {
   }
 
   private computeInteractionPrompt(): string | null {
-    if (this.activeVehicle || this.freeCamera || this.cinematicActive) return null;
+    if (this.freeCamera || this.cinematicActive) return null;
+    if (this.activeVehicle && Math.hypot(this.activeVehicle.x - 130, this.activeVehicle.z + 300) < 12) {
+      return '[E] Reparar vehículo en Taller Lima';
+    }
+    if (this.activeVehicle) return null;
+    if (Math.hypot(this.px - 130, this.pz + 300) < 10) return '[E] Taller Lima · Acércate con un vehículo';
 
     for (const spot of this.world.interiorLootSpots) {
       if (spot.cooldown <= 0 && Math.hypot(spot.x - this.px, spot.z - this.pz) < 2.6) {
