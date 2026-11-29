@@ -218,12 +218,8 @@ export function buildStreetInfrastructure(scene: THREE.Scene): void {
       dummy.position.set(x, y + 4.7, z);
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
-      const meshMatrix = dummy.matrix.clone();
-      const poleMesh = new THREE.InstancedMesh(utilityPoleGeometry, utilityPoleMaterial, poleX.length * poleZ.length);
-      // The complete pole grid is assembled below in a single instanced mesh.
+      // Store world-space top positions; the poles are instanced in one batch below.
       utilityPoles.push(new THREE.Vector3(x, y + 9.25, z));
-      if (x === poleX[0] && z === poleZ[0]) poleMesh.dispose();
-      void meshMatrix;
     }
   }
   const utilityMesh = new THREE.InstancedMesh(utilityPoleGeometry, utilityPoleMaterial, utilityPoles.length);
@@ -237,7 +233,6 @@ export function buildStreetInfrastructure(scene: THREE.Scene): void {
   utilityMesh.castShadow = true;
   scene.add(utilityMesh);
 
-  const cableMaterial = new THREE.LineBasicMaterial({ color: 0x242b30, transparent: true, opacity: 0.68 });
   for (const z of poleZ) {
     const points = poleX.map((x) => new THREE.Vector3(x, groundHeightAt(x, z) + 9.15, z));
     const curve = new THREE.CatmullRomCurve3(points);
