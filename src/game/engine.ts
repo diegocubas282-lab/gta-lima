@@ -1819,7 +1819,10 @@ export class NuevaLimaEngine {
 
     ws.ammoInMag--;
     this.fireCooldown = 1 / spec.fireRate;
-    this.recoilOffset = Math.min(0.42, this.recoilOffset + spec.recoilKick);\n    if (!this.activeVehicle) {\n      this.camPitch = THREE.MathUtils.clamp(this.camPitch - spec.recoilKick * (this.isAiming ? 0.045 : 0.07), -0.52, 1.12);\n    }
+    this.recoilOffset = Math.min(0.42, this.recoilOffset + spec.recoilKick);
+    if (!this.activeVehicle) {
+      this.camPitch = THREE.MathUtils.clamp(this.camPitch - spec.recoilKick * (this.isAiming ? 0.045 : 0.07), -0.52, 1.12);
+    }
     this.crosshairSpread = Math.min(26, this.crosshairSpread + spec.recoilKick * 95);
     this.camShake = Math.max(
       this.camShake,
