@@ -301,7 +301,8 @@ export class NuevaLimaEngine {
     });
     this.renderer.setSize(w, h);
     // Balanced browser preset: cap DPR to avoid rendering millions of unnecessary pixels.
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isSoftwareGl ? 1 : 1.7));
+    // High-fidelity desktop preset: sharper native resolution and denser shadows.
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isSoftwareGl ? 1 : 2.25));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
@@ -327,7 +328,7 @@ export class NuevaLimaEngine {
     this.dirLight = new THREE.DirectionalLight(0xfff1dc, 1.25);
     this.dirLight.position.set(-280, 340, 180);
     this.dirLight.castShadow = !this.isSoftwareGl;
-    this.dirLight.shadow.mapSize.set(2048, 2048);
+    this.dirLight.shadow.mapSize.set(4096, 4096);
     this.dirLight.shadow.camera.near = 20;
     this.dirLight.shadow.camera.far = 800;
     const d = 100;
@@ -621,7 +622,7 @@ export class NuevaLimaEngine {
       [435, -65],
       [455, 65],
       // San Martín de Porres sectors
-      [65, -595],
+      [95, -621],
       [-130, -680],
       [195, -560],
       [-65, -740],
@@ -700,8 +701,8 @@ export class NuevaLimaEngine {
         title: 'Primera misión · Regresa a tu JATO',
         description: 'Vuelve a tu JATO en San Martín de Porres (zona Av. Habich / José Granda). Entra al refugio y alcanza el punto de guardado para registrar tu partida.',
         type: 'home',
-        targetX: 63,
-        targetZ: -595,
+        targetX: 65,
+        targetZ: -621,
         reward: 0,
         remainingTargets: 0,
       },
