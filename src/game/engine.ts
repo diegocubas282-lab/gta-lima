@@ -50,7 +50,7 @@ import {
 } from './world';
 import { HILLS_MAX_X } from './terrain';
 import { mergeStaticMeshes } from './optimize';
-import { buildCityDetail } from './cityDetail';
+import { buildCityDetail, buildStreetInfrastructure } from './cityDetail';
 import { createAirliner, PROLOGUE_DURATION } from './cinematic';
 import { CARJACK_DURATION, createDoor, disposeDoor, type Carjack } from './carjack';
 import { laneStart, nearestRoute, reverseRoute, steer, type Route } from './traffic';
@@ -347,6 +347,7 @@ export class NuevaLimaEngine {
 
     this.world = buildLimaWorld(this.scene, this.textures, this.isSoftwareGl);
     buildCityDetail(this.scene);
+    buildStreetInfrastructure(this.scene);
     mergeStaticMeshes(this.scene, this.world);
 
     // Player Rig + Weapon Models
