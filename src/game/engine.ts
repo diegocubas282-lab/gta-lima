@@ -1868,19 +1868,19 @@ export class NuevaLimaEngine {
       const east = this.world.metroTrain.position.x >= 262;
       this.metroRide = false;
       this.playerRig.group.visible = true;
-      this.px = east ? 380 : 144;
-      this.pz = -218;
+      this.px = east ? 374 : 150;
+      this.pz = -308;
       this.py = groundHeightAt(this.px, this.pz);
       this.pvx = this.pvy = this.pvz = 0;
-      this.showBanner(east ? 'Estación Centro · Has bajado del Metro Línea 2' : 'Estación Oeste · Has bajado del Metro Línea 2', 3.0);
+      this.showBanner(east ? 'Estación Este · Has bajado del tren urbano' : 'Estación Oeste · Has bajado del tren urbano', 3.0);
       this.pushHUD(true);
       return;
     }
-    if (!this.activeVehicle && Math.abs(this.pz + 230) < 9 && Math.abs(this.px - this.world.metroTrain.position.x) < 15) {
+    if (!this.activeVehicle && Math.abs(this.pz + 320) < 12 && Math.abs(this.px - this.world.metroTrain.position.x) < 17) {
       this.metroRide = true;
       this.playerRig.group.visible = false;
       this.pvx = this.pvy = this.pvz = 0;
-      this.showBanner('Metro Línea 2 · En viaje. Pulsa E para bajar en la próxima estación.', 3.5);
+      this.showBanner('Tren urbano · En viaje. Pulsa E para bajar en la próxima estación.', 3.5);
       this.pushHUD(true);
       return;
     }
@@ -2682,9 +2682,9 @@ export class NuevaLimaEngine {
 
     this.world.lighthouseTop.rotation.y += dt * 1.4;
     // Tren automático entre las estaciones Oeste y Centro, con desaceleración suave en terminales.
-    this.world.metroTrain.position.x = 262 + Math.sin(elapsed * 0.19) * 107;
-    this.world.metroTrain.position.y = -7.5;
-    this.world.metroTrain.position.z = -230;
+    this.world.metroTrain.position.x = 262 + Math.sin(elapsed * 0.12) * 108;
+    this.world.metroTrain.position.y = 8.0;
+    this.world.metroTrain.position.z = -320;
     this.world.metroTrain.rotation.y = Math.cos(elapsed * 0.19) >= 0 ? 0 : Math.PI;
 
     if (this.missionBeacon) {
@@ -2799,23 +2799,24 @@ export class NuevaLimaEngine {
       // Aterrizaje en el aeropuerto
       const a = part(5, 10);
       this.cinematicCaption = 'Vuelo Madrid – Lima · Aeropuerto Jorge Chávez';
-      const touch = THREE.MathUtils.smoothstep(a, 0, 0.65);
-      plane.position.set(-240, lerp(34, 3, touch), lerp(-930, -765, a));
-      plane.rotation.set(lerp(-0.07, 0, touch), 0, 0);
-      cam.set(-295, 14, -775);
+      const touch = THREE.MathUtils.smoothstep(a, 0, 0.72);
+      // Aproximación alineada con la pista del aeropuerto; el avión no cruza edificios.
+      plane.position.set(-130, lerp(34, 3.2, touch), lerp(-1000, -850, a));
+      plane.rotation.set(lerp(-0.045, 0, touch), 0, 0);
+      cam.set(-188, 17, -860);
       this.camera.lookAt(plane.position.x, plane.position.y, plane.position.z);
     } else if (t < 15) {
       // Diego sale del terminal
       const a = part(10, 15);
       this.cinematicCaption = 'Diego: «Pensé que nunca volvería a ver Lima».';
-      plane.position.set(-240, 3, -765);
-      const z = lerp(-757, -747, a);
+      plane.position.set(-130, 3.2, -850);
+      const z = lerp(-710, -700, a);
       rig.visible = true;
-      rig.position.set(-195, groundHeightAt(-195, z), z);
+      rig.position.set(-130, groundHeightAt(-130, z), z);
       rig.rotation.y = 0;
       this.playerRig.bodyPivot.position.y = Math.abs(Math.sin(t * 6)) * 0.05;
-      cam.set(lerp(-192.5, -193.5, a), 1.9, z + lerp(5.5, 3.2, a));
-      this.camera.lookAt(-195, 1.35, z);
+      cam.set(lerp(-127.5, -128.5, a), 1.9, z + lerp(5.5, 3.2, a));
+      this.camera.lookAt(-130, 1.35, z);
     } else if (t < PROLOGUE_DURATION - 3) {
       const a = part(15, 18);
       this.cinematicCaption = 'Diego: «Esta vez no voy a huir. Vengo a recuperar lo mío».';
@@ -2875,8 +2876,8 @@ export class NuevaLimaEngine {
 
     if (this.metroRide) {
       this.px = this.world.metroTrain.position.x;
-      this.py = -7.0;
-      this.pz = -230;
+      this.py = 9.2;
+      this.pz = -320;
       this.pvx = this.pvy = this.pvz = 0;
       this.playerRig.group.visible = false;
       this.updateCamera(dt);
@@ -4279,10 +4280,8 @@ export class NuevaLimaEngine {
 
   private computeInteractionPrompt(): string | null {
     if (this.freeCamera || this.cinematicActive) return null;
-    if (this.metroRide) return '[E] Bajar en la próxima estación · Metro Línea 2';
-    if (!this.activeVehicle && Math.abs(this.pz + 230) < 9 && Math.abs(this.px - this.world.metroTrain.position.x) < 15) return '[E] Subir al tren · Metro Línea 2';
-    if (!this.activeVehicle && Math.abs(this.px - 144) < 4 && this.pz < -190 && this.pz > -224) return 'Bajada a estación Línea 2 · Sigue las escaleras';
-    if (!this.activeVehicle && Math.abs(this.px - 380) < 4 && this.pz < -190 && this.pz > -224) return 'Bajada a estación Línea 2 · Sigue las escaleras';
+    if (this.metroRide) return '[E] Bajar en la próxima estación · Tren urbano';
+    if (!this.activeVehicle && Math.abs(this.pz + 320) < 12 && Math.abs(this.px - this.world.metroTrain.position.x) < 17) return '[E] Subir al tren urbano';
     if (this.activeVehicle && Math.hypot(this.activeVehicle.x - 130, this.activeVehicle.z + 300) < 12) {
       return '[E] Reparar vehículo en Taller Lima';
     }
