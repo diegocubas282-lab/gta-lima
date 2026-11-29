@@ -630,7 +630,9 @@ export function buildLimaWorld(
       const t = THREE.MathUtils.clamp((lx + 26) / 52, 0, 1);
       const smoothSlope = t * t * (3 - 2 * t);
       const strata = Math.sin(lz * 0.045 + t * 5.0) * 0.65 * Math.sin(t * Math.PI);
-      clPos.setY(i, -24 + smoothSlope * 24 + strata);
+      // After rotateX(-PI/2), local Z maps to world height (Y).
+      // Writing the slope into local Y was turning the terrain into a vertical wall.
+      clPos.setZ(i, 24 - smoothSlope * 24 - strata);
       clUv.setXY(i, (lx + 26) / 14, (lz + cz) / 14);
     }
     cliffGeo.computeVertexNormals();
@@ -647,7 +649,8 @@ export function buildLimaWorld(
       const lx = gPos.getX(i);
       const lz = gPos.getZ(i);
       const t = THREE.MathUtils.clamp((lx + 12) / 24, 0, 1);
-      gPos.setY(i, -12 + t * 12.1 + Math.sin(lz * 0.05) * 0.35);
+      // Keep the grassy shoulder on the same sloped terrain surface.
+      gPos.setZ(i, 12 - t * 12.1 - Math.sin(lz * 0.05) * 0.35);
       gUv.setXY(i, (lx + 12) / 12, (lz + cz) / 12);
     }
     gGeo.computeVertexNormals();
@@ -964,13 +967,13 @@ export function buildLimaWorld(
   }
 
   // 9. Parque Kennedy (Miraflores)
-  const parkGeo = new THREE.BoxGeometry(74, 0.45, 74);
-  applyWorldBoxUVs(parkGeo, 74, 0.45, 74, 8, 8);
+  const parkGeo = new THREE.BoxGeometry(74, 0.08, 74);
+  applyWorldBoxUVs(parkGeo, 74, 0.08, 74, 8, 8);
   const park = new THREE.Mesh(
     parkGeo,
     new THREE.MeshStandardMaterial({ map: textures.grass, roughness: 0.9 })
   );
-  park.position.set(65, 0.22, 0);
+  park.position.set(65, 0.04, 0);
   park.receiveShadow = true;
   scene.add(park);
 
@@ -980,11 +983,11 @@ export function buildLimaWorld(
     normalMap: textures.concreteNormal,
     roughness: 0.78,
   });
-  const pathCross1 = new THREE.Mesh(new THREE.BoxGeometry(74, 0.5, 8), stoneMat);
-  pathCross1.position.set(65, 0.24, 0);
+  const pathCross1 = new THREE.Mesh(new THREE.BoxGeometry(74, 0.08, 8), stoneMat);
+  pathCross1.position.set(65, 0.05, 0);
   scene.add(pathCross1);
-  const pathCross2 = new THREE.Mesh(new THREE.BoxGeometry(8, 0.5, 74), stoneMat);
-  pathCross2.position.set(65, 0.24, 0);
+  const pathCross2 = new THREE.Mesh(new THREE.BoxGeometry(8, 0.08, 74), stoneMat);
+  pathCross2.position.set(65, 0.05, 0);
   scene.add(pathCross2);
 
   const fountainBase = new THREE.Mesh(
@@ -1030,29 +1033,29 @@ export function buildLimaWorld(
   });
 
   // 9b. San Martín de Porres Landmarks: Parque Zonal Mayta Cápac + Losa Deportiva + Óvalo Habich
-  const smpParkGeo = new THREE.BoxGeometry(82, 0.45, 82);
-  applyWorldBoxUVs(smpParkGeo, 82, 0.45, 82, 8, 8);
+  const smpParkGeo = new THREE.BoxGeometry(82, 0.08, 82);
+  applyWorldBoxUVs(smpParkGeo, 82, 0.08, 82, 8, 8);
   const smpPark = new THREE.Mesh(
     smpParkGeo,
     new THREE.MeshStandardMaterial({ map: textures.grass, roughness: 0.9 })
   );
-  smpPark.position.set(65, 0.22, -530);
+  smpPark.position.set(65, 0.04, -530);
   smpPark.receiveShadow = true;
   scene.add(smpPark);
 
   const losaCourt = new THREE.Mesh(
-    new THREE.BoxGeometry(34, 0.52, 22),
+    new THREE.BoxGeometry(34, 0.08, 22),
     new THREE.MeshStandardMaterial({ color: 0x0369a1, normalMap: textures.concreteNormal, roughness: 0.65 })
   );
-  losaCourt.position.set(65, 0.26, -530);
+  losaCourt.position.set(65, 0.05, -530);
   losaCourt.receiveShadow = true;
   scene.add(losaCourt);
 
   const losaLines = new THREE.Mesh(
-    new THREE.BoxGeometry(31, 0.55, 0.45),
+    new THREE.BoxGeometry(31, 0.09, 0.45),
     new THREE.MeshBasicMaterial({ color: 0xf8fafc })
   );
-  losaLines.position.set(65, 0.27, -530);
+  losaLines.position.set(65, 0.055, -530);
   scene.add(losaLines);
 
   // Óvalo Habich Roundabout & Monument (x = 0, z = -595)
