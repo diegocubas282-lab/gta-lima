@@ -48,7 +48,7 @@ export function buildSierra(scene: THREE.Scene, addCollider: AddCollider) {
     const h = 3.6 + rand() * 1.6;
     const baseY = foundationY(x, z, w, d);
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.35, 0.55, d + 0.35), stone);
-    plinth.position.set(x, baseY + 0.12, z);
+    plinth.position.set(x, baseY + 0.275, z);
     plinth.castShadow = true;
     plinth.receiveShadow = true;
     scene.add(plinth);
@@ -127,6 +127,43 @@ export function buildSierra(scene: THREE.Scene, addCollider: AddCollider) {
     const fountainCore = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.8, 2.1, 8), fountainMat);
     fountainCore.position.set(village.x, fountainGround + 1.72, village.z + 1);
     scene.add(fountainCore);
+
+    // Pequeño mercado serrano y bancas: cada elemento toma la altura exacta de su parcela.
+    const stallWood = new THREE.MeshStandardMaterial({ color: 0x70452b, roughness: 0.88 });
+    const stallCanopy = new THREE.MeshStandardMaterial({ color: 0xb4533b, roughness: 0.9, side: THREE.DoubleSide });
+    const stallX = village.x;
+    const stallZ = village.z - 19;
+    const stallGround = hillHeightAt(stallX, stallZ);
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.0, 1.7), stallWood);
+    counter.position.set(stallX, stallGround + 0.5, stallZ);
+    counter.castShadow = true;
+    scene.add(counter);
+    for (const dx of [-1.8, 1.8]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.4, 0.16), wood);
+      post.position.set(stallX + dx, stallGround + 1.2, stallZ - 0.45);
+      scene.add(post);
+    }
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.18, 2.6), stallCanopy);
+    canopy.position.set(stallX, stallGround + 2.45, stallZ);
+    canopy.castShadow = true;
+    scene.add(canopy);
+    const benchMat = new THREE.MeshStandardMaterial({ color: 0x79543a, roughness: 0.86 });
+    for (const [bx, bz, angle] of [[-22, -2, Math.PI / 2], [22, 2, -Math.PI / 2], [0, 21, 0]] as Array<[number, number, number]>) {
+      const benchX = village.x + bx;
+      const benchZ = village.z + bz;
+      const benchGround = hillHeightAt(benchX, benchZ);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.18, 0.65), benchMat);
+      seat.position.set(benchX, benchGround + 0.62, benchZ);
+      seat.rotation.y = angle;
+      seat.castShadow = true;
+      scene.add(seat);
+      for (const dx of [-1.15, 1.15]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.58, 0.16), stone);
+        leg.position.set(benchX + Math.cos(angle) * dx, benchGround + 0.29, benchZ - Math.sin(angle) * dx);
+        leg.castShadow = true;
+        scene.add(leg);
+      }
+    }
 
     // Tejido urbano compacto: casonas de dos pisos y techos de teja alrededor del centro.
     for (let gx = -3; gx <= 3; gx++) {
