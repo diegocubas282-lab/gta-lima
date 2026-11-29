@@ -234,6 +234,8 @@ export class NuevaLimaEngine {
   private cinematicElapsed = 0;
   private cinematicCaption = '';
   private cinematicBlend = 0;
+  private missionCinematic = false;
+  private completedMissionForCutscene: MissionState | null = null;
   private timeOfDayHours = 15.5;
   private autoTimeCycle = true;
   private radioStation: RadioStationId = 'off';
@@ -870,12 +872,71 @@ export class NuevaLimaEngine {
 
   public skipCinematic() {
     if (!this.cinematicActive) return;
+    if (this.missionCinematic) {
+      this.finishMissionCinematic();
+      return;
+    }
     this.cinematicActive = false;
     this.endPrologue();
     this.cinematicBlend = 1.0;
     this.cinematicCaption = '';
     this.showBanner('Bienvenido de vuelta, Diego', 3.0);
     this.pushHUD(true);
+  }
+
+  private finishMissionCinematic() {
+    if (!this.missionCinematic) return;
+    const completed = this.completedMissionForCutscene;
+    this.missionCinematic = false;
+    this.completedMissionForCutscene = null;
+    this.cinematicActive = false;
+    this.cinematicCaption = '';
+    this.playerRig.group.visible = true;
+    this.playerRig.group.position.set(this.px, this.py, this.pz);
+    this.playerRig.group.rotation.y = this.pAngle;
+    this.cinematicBlend = 1;
+    this.spawnNextMission();
+    this.showBanner(completed ? `La historia continúa · ${completed.title}` : 'La historia continúa', 3.2);
+    this.pushHUD(true);
+  }
+
+  private updateMissionCinematic(dt: number) {
+    this.cinematicElapsed += dt;
+    const t = this.cinematicElapsed;
+    const completed = this.completedMissionForCutscene;
+    if (!completed) { this.finishMissionCinematic(); return; }
+
+    const chapters = [
+      ['CAPÍTULO I · EL REGRESO', 'La gente vuelve a creer. La reconstrucción comienza desde los barrios y sus comunidades.', 'Un futuro compartido no se conquista: se construye.'],
+      ['CAPÍTULO II · LAS RUTAS', 'Los caminos vuelven a conectar mercados, puertos y pueblos olvidados.', 'Cada ruta abierta acerca a la ciudad a su gente.'],
+      ['CAPÍTULO III · LA UNIÓN', 'Los barrios dejan de trabajar aislados y forman una red de apoyo.', 'La fuerza está en cooperar y cuidar lo que es de todos.'],
+      ['CAPÍTULO IV · EL COMERCIO', 'Los emprendedores recuperan sus espacios y las plazas vuelven a llenarse.', 'La prosperidad nace del trabajo y del intercambio.'],
+      ['CAPÍTULO V · TERRITORIO VIVO', 'La sierra, la costa y la ciudad vuelven a estar conectadas.', 'Un país diverso, una historia compartida.'],
+      ['CAPÍTULO VI · LA CONFIANZA', 'La ciudadanía recupera sus espacios públicos y exige instituciones que respondan.', 'La verdadera autoridad se gana sirviendo.'],
+      ['CAPÍTULO VII · MEMORIA Y FUTURO', 'La historia inspira, pero el nuevo imperio será una alianza de pueblos libres.', 'No se trata de volver al pasado: se trata de construir algo mejor.'],
+      ['CAPÍTULO VIII · UN NUEVO AMANECER', 'La recuperación deja de ser un sueño y se convierte en un proyecto colectivo.', 'El legado se mide por las oportunidades que dejamos a quienes vienen.'],
+    ];
+    const chapter = chapters[(Math.max(1, completed.id) - 1) % chapters.length];
+    const phase = Math.min(2, Math.floor(t / 2.8));
+    this.cinematicCaption = `${chapter[0]}\n${chapter[phase === 0 ? 1 : 2]}`;
+
+    // Three calm establishing shots: protagonist, neighborhood and wide city panorama.
+    const targetX = completed.targetX;
+    const targetZ = completed.targetZ;
+    const angle = t * 0.12 + this.pAngle;
+    const radius = t < 2.8 ? 13 : t < 5.6 ? 24 : 38;
+    const height = t < 2.8 ? 6 : t < 5.6 ? 11 : 19;
+    const focusX = THREE.MathUtils.lerp(this.px, targetX, THREE.MathUtils.smoothstep(t, 0, 7.5));
+    const focusZ = THREE.MathUtils.lerp(this.pz, targetZ, THREE.MathUtils.smoothstep(t, 0, 7.5));
+    const focusY = groundHeightAt(focusX, focusZ) + (t < 2.8 ? 2.2 : 3.0);
+    this.playerRig.group.visible = true;
+    this.playerRig.group.position.set(this.px, this.py, this.pz);
+    this.playerRig.group.rotation.y = this.pAngle;
+    this.camera.position.set(focusX + Math.sin(angle) * radius, focusY + height, focusZ + Math.cos(angle) * radius);
+    this.camera.lookAt(focusX, focusY, focusZ);
+    this.scene.getObjectByName('sky')?.position.set(this.camera.position.x, 0, this.camera.position.z);
+    if (t >= 8.4) this.finishMissionCinematic();
+    this.pushHUD(false);
   }
 
   public restart() {
@@ -2479,8 +2540,8 @@ export class NuevaLimaEngine {
   }
 
   private completeMission() {
-    if (!this.mission) return;
-    const completedMission = this.mission;
+    if (!this.mission || this.missionCinematic) return;
+    const completedMission = { ...this.mission };
     soundEngine.playMissionComplete();
     this.money += completedMission.reward;
     this.score += completedMission.reward * 2;
@@ -2489,11 +2550,20 @@ export class NuevaLimaEngine {
       this.health = this.maxHealth;
       this.armor = this.maxArmor;
       this.saveGameAtJato();
-      this.showBanner('¡Llegaste a tu JATO! Partida guardada y refugio asegurado.', 4.0);
-    } else {
-      this.showBanner(`Misión Completada: +S/ ${completedMission.reward}`, 3.0);
     }
-    this.spawnNextMission();
+    // Hold the next mission until the story sequence has played.
+    this.completedMissionForCutscene = completedMission;
+    this.missionCinematic = true;
+    this.cinematicActive = true;
+    this.cinematicElapsed = 0;
+    this.cinematicCaption = 'CAPÍTULO · LA RECUPERACIÓN DEL IMPERIO';
+    this.isMouseFiring = false;
+    this.isAiming = false;
+    this.isAimToggle = false;
+    this.pvx = this.pvy = this.pvz = 0;
+    if (this.activeVehicle) this.activeVehicle.speed = 0;
+    if (document.pointerLockElement === this.renderer.domElement) document.exitPointerLock?.();
+    this.pushHUD(true);
   }
 
   private spawnParticles(x: number, y: number, z: number, colorHex: number, count: number) {
@@ -2795,10 +2865,11 @@ export class NuevaLimaEngine {
       this.applyWeatherVisuals(this.weather);
     }
 
-    // Opening Cinematic flyover mode
+    // Story cinematics freeze gameplay but leave the city traffic alive in the background.
     if (this.cinematicActive) {
       this.updateTrafficAI(dt, elapsed);
-      this.updateOpeningCinematic(dt);
+      if (this.missionCinematic) this.updateMissionCinematic(dt);
+      else this.updateOpeningCinematic(dt);
       return;
     }
 
