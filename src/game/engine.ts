@@ -1167,6 +1167,9 @@ export class NuevaLimaEngine {
       this.kills = Math.max(0, numberValue('kills', 0));
       this.missionsCompleted = Math.max(0, numberValue('missionsCompleted', 0));
       this.missionIdCounter = Math.max(1, Math.floor(numberValue('missionIdCounter', 1)));
+      const savedWeather = save.weather;
+      if (savedWeather === 'panza_de_burro' || savedWeather === 'garua_nocturna' || savedWeather === 'verano_costa_verde') this.weather = savedWeather;
+      this.timeOfDayHours = THREE.MathUtils.clamp(numberValue('timeOfDayHours', 15), 0, 24);
       this.activeVehicle = null;
       this.playerRig.group.visible = true;
       this.playerRig.group.position.set(this.px, this.py, this.pz);
@@ -1276,7 +1279,7 @@ export class NuevaLimaEngine {
     else if (e.code === 'KeyX') this.toggleShoulderSide();
     else if (e.code === 'KeyG') this.toggleSoftLock();
     else if (e.code === 'KeyE') {
-      if (this.activeVehicle) this.triggerHorn();
+      if (this.activeVehicle && Math.hypot(this.activeVehicle.x - 130, this.activeVehicle.z + 300) >= 12) this.triggerHorn();
       else this.interactInteriorOrDoor();
     } else if (e.code === 'KeyC' && !this.isSwimming) this.triggerDodgeRoll();
     else if (e.code === 'KeyV') {
@@ -1699,12 +1702,12 @@ export class NuevaLimaEngine {
       if (spot.cooldown > 0) continue;
       if (Math.hypot(spot.x - this.px, spot.z - this.pz) < 2.6) {
         if (spot.kind === 'stash') {
-          this.saveGameAtJato();
           const deposited = this.money;
           this.bankMoney += deposited;
           this.money = 0;
           this.health = this.maxHealth;
           this.armor = Math.min(this.maxArmor, this.armor + 50);
+          this.saveGameAtJato();
           spot.cooldown = 8;
           soundEngine.playPickup();
           this.pushNotification(
