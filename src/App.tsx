@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { GameHUD } from './components/GameHUD';
+import { MusicPlayer } from './components/MusicPlayer';
+import { soundEngine } from './game/audio';
 import { UE5StudioPanels } from './components/UE5StudioPanels';
 import { NuevaLimaEngine } from './game/engine';
 import type { HUDState, WeaponId, WeatherMode } from './game/types';
@@ -119,6 +121,7 @@ export default function App() {
   const handleStart = () => {
     setActiveView('prototype');
     engineRef.current?.start();
+    soundEngine.playIntroRock();
   };
 
   const handleRestart = () => {
@@ -136,6 +139,8 @@ export default function App() {
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#0b0e14]">
+      <MusicPlayer />
+
       {/* Persistent Three.js WebGL Viewport */}
       <div ref={mountRef} className="absolute inset-0 h-full w-full" />
 
