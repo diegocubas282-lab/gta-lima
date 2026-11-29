@@ -205,6 +205,8 @@ export const INTERIOR_MARKER_LOCATIONS: Array<{ x: number; z: number; name: stri
   { x: -145, z: 22, name: 'JATO · Refugio Miraflores' },
   { x: 130, z: -300, name: 'Taller Lima · Reparación' },
   { x: 274, z: -163, name: 'Banco Metropolitano' },
+  { x: -115, z: 213, name: 'Casa Familiar · Miraflores' },
+  { x: 130, z: 213, name: 'Casa Urbana · Lima Centro' },
 ];
 
 export interface SpeedBumpDef {
