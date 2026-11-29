@@ -243,7 +243,7 @@ export interface MissionState {
   id: number;
   title: string;
   description: string;
-  type: 'courier' | 'eliminate' | 'checkpoint';
+  type: 'home' | 'courier' | 'eliminate' | 'checkpoint';
   targetX: number;
   targetZ: number;
   reward: number;
