@@ -186,7 +186,8 @@ export const INTERIOR_WALLS: InteriorWallDef[] = [
 
 export const INTERIOR_MARKER_LOCATIONS: Array<{ x: number; z: number; name: string }> = [
   { x: 24, z: -86, name: 'Pollería Don Lucho' },
-  { x: -145, z: 22, name: 'Refugio Miraflores' },
+  { x: -145, z: 22, name: 'JATO · Refugio Miraflores' },
+  { x: 130, z: -300, name: 'Taller Lima · Reparación' },
   { x: 274, z: -163, name: 'Banco Metropolitano' },
 ];
 
@@ -1630,7 +1631,7 @@ export function buildLimaWorld(
     },
     {
       id: 'refugio_miraflores',
-      name: 'Refugio Miraflores · Malecón',
+      name: 'JATO · Refugio Miraflores',
       kind: 'refugio',
       minX: -165,
       maxX: -145,
@@ -1747,7 +1748,7 @@ export function buildLimaWorld(
       id: 'loot_refugio_stash',
       interiorId: 'refugio_miraflores',
       kind: 'stash',
-      label: '[E] Refugio: Depositar Efectivo y Curar',
+      label: '[E] JATO: Guardar partida, depositar efectivo y curar',
       x: -157,
       y: 0,
       z: 22,
@@ -1782,6 +1783,52 @@ export function buildLimaWorld(
       markerMesh,
     };
   });
+
+  // Taller Lima: punto de servicio mecánico visible en el mapa y en el mundo.
+  const garageX = 130;
+  const garageZ = -300;
+  const garageY = groundHeightAt(garageX, garageZ);
+  const garageFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(18, 0.18, 13),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.82 })
+  );
+  garageFloor.position.set(garageX, garageY + 0.08, garageZ);
+  garageFloor.receiveShadow = true;
+  scene.add(garageFloor);
+  const garageFrameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.58, roughness: 0.38 });
+  const garageRoof = new THREE.Mesh(new THREE.BoxGeometry(16, 0.55, 11), garageFrameMat);
+  garageRoof.position.set(garageX, garageY + 5.2, garageZ);
+  garageRoof.castShadow = true;
+  scene.add(garageRoof);
+  for (const dx of [-7.2, 7.2]) {
+    for (const dz of [-4.7, 4.7]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.55, 5.1, 0.55), garageFrameMat);
+      pillar.position.set(garageX + dx, garageY + 2.55, garageZ + dz);
+      pillar.castShadow = true;
+      scene.add(pillar);
+    }
+  }
+  const garageSign = new THREE.Mesh(
+    new THREE.BoxGeometry(8.5, 1.35, 0.3),
+    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.7, metalness: 0.3 })
+  );
+  garageSign.position.set(garageX, garageY + 6.2, garageZ - 5.55);
+  scene.add(garageSign);
+  const garageMarker = new THREE.Mesh(
+    new THREE.RingGeometry(5.2, 6.3, 40),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+  );
+  garageMarker.rotation.x = -Math.PI / 2;
+  garageMarker.position.set(garageX, garageY + 0.22, garageZ);
+  scene.add(garageMarker);
+  const garageIcon = new THREE.Group();
+  const iconMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+  const iconBarA = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.2, 0.32), iconMat);
+  const iconBarB = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 0.32), iconMat);
+  iconBarA.position.set(garageX, garageY + 7.0, garageZ - 5.78);
+  iconBarB.position.copy(iconBarA.position);
+  garageIcon.add(iconBarA, iconBarB);
+  scene.add(garageIcon);
 
   return {
     oceanMesh,
