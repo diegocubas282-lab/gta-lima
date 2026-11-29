@@ -377,12 +377,13 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   skyCanvas.height = 512;
   const sCtx = skyCanvas.getContext('2d')!;
   const skyGrad = sCtx.createLinearGradient(0, 0, 0, 512);
-  skyGrad.addColorStop(0.0, '#243c5a');
-  skyGrad.addColorStop(0.35, '#52708f');
-  skyGrad.addColorStop(0.56, '#8ea2b5');
-  skyGrad.addColorStop(0.7, '#cbc2b8');
-  skyGrad.addColorStop(0.78, '#d4a684');
-  skyGrad.addColorStop(1.0, '#3a4252');
+  // Lima "panza de burro": layered pale grey cloud cover with a warm low horizon.
+  skyGrad.addColorStop(0.0, '#66717d');
+  skyGrad.addColorStop(0.28, '#89939d');
+  skyGrad.addColorStop(0.52, '#b3b9bd');
+  skyGrad.addColorStop(0.72, '#c8c8c4');
+  skyGrad.addColorStop(0.86, '#d0c6b8');
+  skyGrad.addColorStop(1.0, '#777d82');
   sCtx.fillStyle = skyGrad;
   sCtx.fillRect(0, 0, 64, 512);
 
