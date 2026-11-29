@@ -117,10 +117,20 @@ export function buildSierra(scene: THREE.Scene, addCollider: AddCollider) {
     if (!free(x, z, 22)) continue;
     const y = lowest(x, z, 10, 14);
     box(8, 9, 12, white, x, y + 3.5, z);
-    box(3.6, 15, 3.6, white, x - 5, y + 6.5, z + 4);
-    add(new THREE.ConeGeometry(3, 3.4, 4), roof, x - 5, y + 15.7, z + 4, Math.PI / 4);
-    box(0.25, 2.2, 0.25, wood, x - 5, y + 18.2, z + 4);
-    box(1.3, 0.25, 0.25, wood, x - 5, y + 18.5, z + 4);
+    // Fachada de iglesia serrana con campanarios gemelos y remates de teja.
+    for (const towerX of [x - 5, x + 5]) {
+      box(3.6, 15, 3.6, white, towerX, y + 6.5, z + 4);
+      box(2.7, 2.4, 0.18, wood, towerX, y + 11.0, z + 5.86);
+      add(new THREE.ConeGeometry(3, 3.4, 4), roof, towerX, y + 15.7, z + 4, Math.PI / 4);
+      box(0.25, 2.2, 0.25, wood, towerX, y + 18.2, z + 4);
+      box(1.3, 0.25, 0.25, wood, towerX, y + 18.5, z + 4);
+    }
+    const churchDoor = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.4, 0.22), wood);
+    churchDoor.position.set(x, y + 1.7, z + 6.15);
+    scene.add(churchDoor);
+    const portal = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.22, 8, 16, Math.PI), white);
+    portal.position.set(x, y + 3.35, z + 6.08);
+    scene.add(portal);
     box(2, 3.4, 0.2, wood, x, y + 1.7, z + 6.05);
     addCollider(x - 1.5, y, z, 11, 12, 12, 'sierra_chapel');
     // Portales laterales de la plaza, con arcos sencillos de piedra y teja.
