@@ -260,14 +260,15 @@ export function GameHUD({
 
         {/* Compact Active Mission Tracker */}
         {hud.mission && (
-          <div className="rounded-md border border-white/10 bg-[#0b101b]/84 px-2.5 py-1.5 text-[11px]">
+          <div className={`rounded-xl border ${hud.mission.type === 'home' ? 'border-sky-400/35 shadow-[0_8px_32px_rgba(14,165,233,0.12)]' : 'border-white/10'} bg-[#0b101b]/88 px-3 py-2 text-[11px] shadow-lg backdrop-blur-xl`}>
             <div className="flex items-center justify-between gap-3">
-              <span className="font-semibold text-amber-300">{hud.mission.title}</span>
+              <span className={`font-semibold ${hud.mission.type === 'home' ? 'text-sky-200' : 'text-amber-300'}`}>{hud.mission.title}</span>
               <span className="font-mono-tabular text-slate-300">{hud.missionDistance} m</span>
             </div>
             <p className="mt-1 text-[10px] leading-relaxed text-slate-300">{hud.mission.description}</p>
             <div className="mt-1 flex items-center gap-2 text-[10px] text-slate-400">
               <span>S/ {hud.mission.reward}</span>
+              {hud.mission.type === 'home' && <span className="text-sky-300">· Objetivo principal · Punto de guardado</span>}
               {hud.mission.type === 'courier' && <span className="text-sky-300">· Entrega en vehículo</span>}
               {hud.mission.type === 'checkpoint' && <span className="text-cyan-300">· Punto de control</span>}
               {hud.mission.type === 'eliminate' && (
