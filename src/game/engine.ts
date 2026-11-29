@@ -306,7 +306,7 @@ export class NuevaLimaEngine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.container.innerHTML = '';
     this.container.appendChild(this.renderer.domElement);
@@ -430,8 +430,8 @@ export class NuevaLimaEngine {
       strut.position.set(side * 1.25, -0.92, 1.4);
       this.helicopterGroup.add(strut);
     }
-    const navRed = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    const navGreen = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+    const navRed = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true }));
+    const navGreen = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true }));
     navRed.position.set(-1.72, 0.2, 0);
     navGreen.position.set(1.72, 0.2, 0);
     this.helicopterGroup.add(navRed, navGreen);
