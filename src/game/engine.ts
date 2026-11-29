@@ -288,7 +288,7 @@ export class NuevaLimaEngine {
   private initScene() {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x66758a);
-    this.scene.fog = new THREE.FogExp2(0x66758a, 0.00135);
+    this.scene.fog = new THREE.FogExp2(0xb8bdc1, 0.00115);
 
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
@@ -302,7 +302,7 @@ export class NuevaLimaEngine {
     this.renderer.setSize(w, h);
     // Balanced browser preset: cap DPR to avoid rendering millions of unnecessary pixels.
     // High-fidelity desktop preset: sharper native resolution and denser shadows.
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isSoftwareGl ? 1 : 2.25));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isSoftwareGl ? 1 : 1.6));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
@@ -322,13 +322,13 @@ export class NuevaLimaEngine {
     );
 
     // 3-Point Outdoor Lighting
-    this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x263449, 1.12);
+    this.hemiLight = new THREE.HemisphereLight(0xe4e7e8, 0x4a4b4b, 1.08);
     this.scene.add(this.hemiLight);
 
-    this.dirLight = new THREE.DirectionalLight(0xfff1dc, 1.25);
+    this.dirLight = new THREE.DirectionalLight(0xffe6ca, 0.92);
     this.dirLight.position.set(-280, 340, 180);
     this.dirLight.castShadow = !this.isSoftwareGl;
-    this.dirLight.shadow.mapSize.set(4096, 4096);
+    this.dirLight.shadow.mapSize.set(2048, 2048);
     this.dirLight.shadow.camera.near = 20;
     this.dirLight.shadow.camera.far = 800;
     const d = 100;
