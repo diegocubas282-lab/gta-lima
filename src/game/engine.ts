@@ -697,6 +697,15 @@ export class NuevaLimaEngine {
   private spawnNextMission() {
     const templates: Array<Omit<MissionState, 'id'>> = [
       {
+        title: 'Primera misión · Regresa a tu JATO',
+        description: 'Vuelve a tu hogar en Miraflores. Entra al refugio y alcanza el punto de guardado para registrar tu partida.',
+        type: 'home',
+        targetX: -157,
+        targetZ: 22,
+        reward: 0,
+        remainingTargets: 0,
+      },
+      {
         title: 'Corredor Vía Expresa · Javier Prado',
         description: 'Entrega el paquete junto a la estación del Metropolitano sin alerta policial.',
         type: 'courier',
@@ -767,6 +776,9 @@ export class NuevaLimaEngine {
     const my = groundHeightAt(this.mission.targetX, this.mission.targetZ);
     this.missionBeacon.position.set(this.mission.targetX, my + 5, this.mission.targetZ);
     this.missionRing.position.set(this.mission.targetX, my + 0.35, this.mission.targetZ);
+    const beaconColor = this.mission.type === 'home' ? 0x38bdf8 : 0xfacc15;
+    (this.missionBeacon.material as THREE.MeshBasicMaterial).color.setHex(beaconColor);
+    (this.missionRing.material as THREE.MeshBasicMaterial).color.setHex(beaconColor);
 
     if (this.mission.type === 'eliminate') {
       for (let i = 0; i < 3; i++) {
@@ -2381,11 +2393,19 @@ export class NuevaLimaEngine {
 
   private completeMission() {
     if (!this.mission) return;
+    const completedMission = this.mission;
     soundEngine.playMissionComplete();
-    this.money += this.mission.reward;
-    this.score += this.mission.reward * 2;
+    this.money += completedMission.reward;
+    this.score += completedMission.reward * 2;
     this.missionsCompleted++;
-    this.showBanner(`Misión Completada: +S/ ${this.mission.reward}`, 3.0);
+    if (completedMission.type === 'home') {
+      this.health = this.maxHealth;
+      this.armor = this.maxArmor;
+      this.saveGameAtJato();
+      this.showBanner('¡Llegaste a tu JATO! Partida guardada y refugio asegurado.', 4.0);
+    } else {
+      this.showBanner(`Misión Completada: +S/ ${completedMission.reward}`, 3.0);
+    }
     this.spawnNextMission();
   }
 
