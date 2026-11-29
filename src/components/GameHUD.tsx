@@ -108,11 +108,11 @@ export function GameHUD({
   if (!hud.started) {
     return (
       <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-6">
-        <div className="pointer-events-auto max-w-2xl rounded-xl border border-white/15 bg-[#0b101b]/92 p-8 text-slate-100 shadow-2xl">
+        <div className="pointer-events-auto max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto rounded-[1.75rem] border border-white/15 bg-gradient-to-br from-slate-950/95 via-[#111827]/95 to-slate-900/95 p-6 text-slate-100 shadow-[0_28px_90px_rgba(0,0,0,0.55)] backdrop-blur-2xl sm:p-9">
           <p className="text-xs font-medium text-sky-400">
             Prototipo Jugable 3D · Lima Real 2026 + Especificación Unreal Engine 5
           </p>
-          <h1 className="font-display mt-2 text-4xl font-bold tracking-tight text-white [text-wrap:balance]">
+          <h1 className="font-display mt-3 text-3xl font-bold tracking-tight text-white [text-wrap:balance] sm:text-5xl">
             Nueva Lima: Costa Verde City
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-slate-300">
@@ -121,7 +121,7 @@ export function GameHUD({
             Verde— con tráfico mixto de hora punta, desvíos por obras e interiores sin carga.
           </p>
 
-          <div className="mt-6 grid grid-cols-1 gap-3 border-y border-white/10 py-4 text-xs text-slate-300 sm:grid-cols-3">
+          <div className="mt-7 grid grid-cols-1 gap-3 border-y border-white/10 py-5 text-xs text-slate-300 sm:grid-cols-3">
             <div>
               <span className="font-semibold text-white">Cámara y Apuntado</span>
               <p className="mt-1 text-slate-400">
