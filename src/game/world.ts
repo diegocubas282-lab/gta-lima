@@ -341,7 +341,7 @@ export function getFactionControl(x: number, z: number): string {
   if (x > 215 && z >= -165 && z <= 170) return 'Redes de Cupos · Galerías Gamarra';
   if (x > 405 || z < -404) return 'Juntas Vecinales / Cobro de Rutas Norte';
   if (z < -75 && x <= 100) return 'Consorcio Financiero · Seguridad Privada';
-  if (x < -130 || Math.abs(x - 65) < 60) return 'Serenazgo Miraflores · Vigilancia';
+  if (x < -130 || (Math.abs(x - 65) < 60 && z > -400)) return 'Serenazgo Miraflores · Vigilancia';
   return 'Control Mixto PNP / Transporte';
 }
 
@@ -1829,7 +1829,7 @@ export function buildLimaWorld(
     },
     {
       id: 'loot_refugio_stash',
-      interiorId: 'refugio_miraflores',
+      interiorId: 'refugio_smp',
       kind: 'stash',
       label: '[E] JATO SMP: Guardar partida, depositar efectivo y curar',
       x: 63,
