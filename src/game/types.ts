@@ -277,7 +277,7 @@ export interface HUDState {
   nitro: number;
   money: number; // Soles en efectivo
   bankMoney: number; // Cuenta bancaria
-  wanted: number; // 0..5
+  wanted: number; // 0..6
   wantedTierLabel: string;
   wantedCooldownProgress: number; // 0..1 when out of police LoS
   hasPoliceLineOfSight: boolean;
