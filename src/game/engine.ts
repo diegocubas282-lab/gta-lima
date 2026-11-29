@@ -698,10 +698,10 @@ export class NuevaLimaEngine {
     const templates: Array<Omit<MissionState, 'id'>> = [
       {
         title: 'Primera misión · Regresa a tu JATO',
-        description: 'Vuelve a tu hogar en Miraflores. Entra al refugio y alcanza el punto de guardado para registrar tu partida.',
+        description: 'Vuelve a tu JATO en San Martín de Porres (zona Av. Habich / José Granda). Entra al refugio y alcanza el punto de guardado para registrar tu partida.',
         type: 'home',
-        targetX: -157,
-        targetZ: 22,
+        targetX: 63,
+        targetZ: -595,
         reward: 0,
         remainingTargets: 0,
       },
