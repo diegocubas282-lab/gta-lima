@@ -170,7 +170,7 @@ export const INTERIOR_WALLS: InteriorWallDef[] = [
   // 2. JATO SMP dentro de la manzana, retirado de la calzada (puerta norte hacia la vereda).
   { x: 55, y: 0, z: -621, w: 0.45, h: 3.8, d: 20 },
   { x: 65, y: 0, z: -631, w: 20, h: 3.8, d: 0.45 },
-  { x: 60.45, y: 0, z: -611, w: 10.9, h: 3.8, d: 0.45 },
+  { x: 59.45, y: 0, z: -611, w: 8.9, h: 3.8, d: 0.45 },
   { x: 70.55, y: 0, z: -611, w: 8.9, h: 3.8, d: 0.45 },
   { x: 75, y: 0, z: -621, w: 0.45, h: 3.8, d: 20 },
   { x: 65, y: 2.55, z: -611, w: 2.2, h: 1.25, d: 0.45 },
