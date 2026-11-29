@@ -2120,7 +2120,9 @@ export class NuevaLimaEngine {
       let hitSolid = false;
       for (const b of LIMA_BUILDINGS) {
         const baseY = b.baseY ?? 0;
-        if (ry >= baseY && ry <= baseY + b.h && Math.abs(rx - b.x) < b.w / 2 && Math.abs(rz - b.z) < b.d / 2) {
+        const footprintW = b.style === 'modern' ? b.w * 0.9 : b.w;
+        const footprintD = b.style === 'modern' ? b.d * 0.9 : b.d;
+        if (ry >= baseY && ry <= baseY + b.h && Math.abs(rx - b.x) < footprintW / 2 && Math.abs(rz - b.z) < footprintD / 2) {
           bestT = t;
           hitSolid = true;
           break;
@@ -2199,8 +2201,10 @@ export class NuevaLimaEngine {
     for (const b of LIMA_BUILDINGS) {
       const baseY = b.baseY ?? 0;
       if (y >= baseY + b.h || y + entityHeight <= baseY) continue;
-      const hw = b.w / 2 + radius;
-      const hd = b.d / 2 + radius;
+      const footprintW = b.style === 'modern' ? b.w * 0.9 : b.w;
+      const footprintD = b.style === 'modern' ? b.d * 0.9 : b.d;
+      const hw = footprintW / 2 + radius;
+      const hd = footprintD / 2 + radius;
       const dx = nx - b.x;
       const dz = nz - b.z;
       if (Math.abs(dx) < hw && Math.abs(dz) < hd) {
@@ -2291,7 +2295,9 @@ export class NuevaLimaEngine {
       const sx = ax + (bx - ax) * t;
       const sz = az + (bz - az) * t;
       for (const b of LIMA_BUILDINGS) {
-        if (Math.abs(sx - b.x) < b.w * 0.48 && Math.abs(sz - b.z) < b.d * 0.48) {
+        const footprintW = b.style === 'modern' ? b.w * 0.9 : b.w;
+        const footprintD = b.style === 'modern' ? b.d * 0.9 : b.d;
+        if (Math.abs(sx - b.x) < footprintW * 0.48 && Math.abs(sz - b.z) < footprintD * 0.48) {
           return false;
         }
       }
