@@ -72,7 +72,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   roadCanvas.height = 1024;
   const rCtx = roadCanvas.getContext('2d')!;
   rCtx.scale(2, 2);
-  rCtx.fillStyle = '#242932';
+  rCtx.fillStyle = '#353638';
   rCtx.fillRect(0, 0, 512, 512);
 
   const roughCanvas = document.createElement('canvas');
@@ -373,7 +373,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
 
   // 6. Realistic Lima Coastal Sky Dome (muted overcast coastal haze / Pacific sunset)
   const skyCanvas = document.createElement('canvas');
-  skyCanvas.width = 64;
+  skyCanvas.width = 512;
   skyCanvas.height = 512;
   const sCtx = skyCanvas.getContext('2d')!;
   const skyGrad = sCtx.createLinearGradient(0, 0, 0, 512);
@@ -385,7 +385,22 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   skyGrad.addColorStop(0.86, '#d0c6b8');
   skyGrad.addColorStop(1.0, '#777d82');
   sCtx.fillStyle = skyGrad;
-  sCtx.fillRect(0, 0, 64, 512);
+  sCtx.fillRect(0, 0, 512, 512);
+  // Thin diffuse cloud bands for Lima's coastal overcast sky; static texture keeps GPU cost low.
+  for (let i = 0; i < 34; i++) {
+    const x = (i * 83) % 560 - 24;
+    const y = 48 + ((i * 47) % 300);
+    const rx = 46 + ((i * 19) % 92);
+    const ry = 8 + ((i * 11) % 22);
+    const cloud = sCtx.createRadialGradient(x, y, 2, x, y, rx);
+    cloud.addColorStop(0, 'rgba(244, 245, 244, 0.20)');
+    cloud.addColorStop(0.55, 'rgba(230, 233, 234, 0.10)');
+    cloud.addColorStop(1, 'rgba(230, 233, 234, 0)');
+    sCtx.fillStyle = cloud;
+    sCtx.beginPath();
+    sCtx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    sCtx.fill();
+  }
 
   const sky = new THREE.CanvasTexture(skyCanvas);
   sky.colorSpace = THREE.SRGBColorSpace;
