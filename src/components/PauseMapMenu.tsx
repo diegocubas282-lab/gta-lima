@@ -25,6 +25,7 @@ import type {
 import { WEAPONS_BY_ID } from '../game/weapons';
 import { HILL_LINKS, HILL_LOOP, MOUNTAIN } from '../game/terrain';
 import { ROADWORK_ZONES, getDistrictName } from '../game/world';
+import { DIAGONAL_AVENUES } from '../game/roads';
 
 interface PauseMapMenuProps {
   hud: HUDState;
@@ -164,10 +165,35 @@ export function PauseMapMenu({
     ctx.fillStyle = '#1b2638';
     ctx.fillRect(coastWest.x, 0, Math.max(0, cliffLine.x - coastWest.x), h);
 
-    // Cerro slopes east of x = 405
-    const cerroLine = toPx(405, WORLD_MIN_Z);
-    ctx.fillStyle = '#3b2b1e';
-    ctx.fillRect(cerroLine.x, 0, Math.max(0, w - cerroLine.x), h);
+    // Sierra: retain the earthy palette, but use an irregular foothill edge
+    // and layered contour bands so it blends naturally into the urban basin.
+    const sierraEdge: Array<[number, number]> = [
+      [405, -910], [420, -820], [448, -740], [426, -650],
+      [454, -555], [430, -465], [458, -365], [432, -260],
+      [462, -155], [438, -45], [468, 70], [442, 190], [458, 420],
+    ];
+    const edgePx = sierraEdge.map(([x, z]) => toPx(x, z));
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(edgePx[0].x, edgePx[0].y);
+    edgePx.forEach((p) => ctx.lineTo(p.x, p.y));
+    const bottomRight = toPx(WORLD_MAX_X, WORLD_MAX_Z);
+    const topRight = toPx(WORLD_MAX_X, WORLD_MIN_Z);
+    ctx.lineTo(bottomRight.x, bottomRight.y);
+    ctx.lineTo(topRight.x, topRight.y);
+    ctx.closePath();
+    const sierraGradient = ctx.createLinearGradient(edgePx[0].x - 35, 0, edgePx[0].x + 150, 0);
+    sierraGradient.addColorStop(0, '#302b27');
+    sierraGradient.addColorStop(0.22, '#3b3027');
+    sierraGradient.addColorStop(1, '#493526');
+    ctx.fillStyle = sierraGradient;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(190, 155, 112, 0.28)';
+    ctx.lineWidth = Math.max(2, 5 * zoom);
+    ctx.beginPath();
+    edgePx.forEach((p, i) => { if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+    ctx.stroke();
+    ctx.restore();
 
     // Callao Port & Nuevo Jorge Chávez tarmac
     const callaoTL = toPx(-350, -860);
@@ -256,21 +282,21 @@ export function PauseMapMenu({
     ctx.stroke();
     ctx.restore();
 
-    // Diagonal urban avenues connecting the grid like Lima's irregular street network.
-    const diagonalAvenues: Array<Array<[number, number]>> = [
-      [[-285, 270], [-205, 190], [-115, 95], [-20, 5], [75, -95], [170, -205], [270, -315], [380, -420]],
-      [[-300, -790], [-205, -715], [-105, -645], [-5, -575], [95, -505], [195, -435], [300, -365], [390, -315]],
-      [[-265, -260], [-175, -205], [-75, -145], [25, -85], [125, -25], [225, 35], [360, 115]],
-    ];
-    ctx.strokeStyle = 'rgba(203, 213, 225, 0.72)';
-    ctx.lineWidth = Math.max(2, 5.5 * zoom);
-    diagonalAvenues.forEach((line) => {
+    // Real diagonal avenue centerlines: dark road casing plus light concrete
+    // border, matching the streets physically created in the 3D world.
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    DIAGONAL_AVENUES.forEach((line) => {
       ctx.beginPath();
       line.forEach(([x, z], i) => {
         const p = toPx(x, z);
-        if (i) ctx.lineTo(p.x, p.y);
-        else ctx.moveTo(p.x, p.y);
+        if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
       });
+      ctx.strokeStyle = 'rgba(18, 20, 22, 0.95)';
+      ctx.lineWidth = Math.max(4, 10 * zoom);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(218, 220, 220, 0.98)';
+      ctx.lineWidth = Math.max(2.5, 7 * zoom);
       ctx.stroke();
     });
 
