@@ -203,6 +203,7 @@ export class NuevaLimaEngine {
   private kills = 0;
   private missionsCompleted = 0;
   private activeVehicle: VehicleEntity | null = null;
+  private metroRide = false;
 
   // Weapons
   private currentWeaponId: WeaponId = 'pistol';
@@ -1780,6 +1781,26 @@ export class NuevaLimaEngine {
 
   private interactInteriorOrDoor() {
     if (this.freeCamera) return;
+    if (this.metroRide) {
+      const east = this.world.metroTrain.position.x >= 262;
+      this.metroRide = false;
+      this.playerRig.group.visible = true;
+      this.px = east ? 380 : 144;
+      this.pz = -218;
+      this.py = groundHeightAt(this.px, this.pz);
+      this.pvx = this.pvy = this.pvz = 0;
+      this.showBanner(east ? 'Estación Centro · Has bajado del Metro Línea 2' : 'Estación Oeste · Has bajado del Metro Línea 2', 3.0);
+      this.pushHUD(true);
+      return;
+    }
+    if (!this.activeVehicle && Math.abs(this.pz + 230) < 9 && Math.abs(this.px - this.world.metroTrain.position.x) < 15) {
+      this.metroRide = true;
+      this.playerRig.group.visible = false;
+      this.pvx = this.pvy = this.pvz = 0;
+      this.showBanner('Metro Línea 2 · En viaje. Pulsa E para bajar en la próxima estación.', 3.5);
+      this.pushHUD(true);
+      return;
+    }
     if (this.activeVehicle && Math.hypot(this.activeVehicle.x - 130, this.activeVehicle.z + 300) < 12) {
       this.repairVehicleAtWorkshop();
       return;
@@ -2562,6 +2583,11 @@ export class NuevaLimaEngine {
     this.textures.ocean.offset.y = elapsed * 0.03;
 
     this.world.lighthouseTop.rotation.y += dt * 1.4;
+    // Tren automático entre las estaciones Oeste y Centro, con desaceleración suave en terminales.
+    this.world.metroTrain.position.x = 262 + Math.sin(elapsed * 0.19) * 107;
+    this.world.metroTrain.position.y = -7.5;
+    this.world.metroTrain.position.z = -230;
+    this.world.metroTrain.rotation.y = Math.cos(elapsed * 0.19) >= 0 ? 0 : Math.PI;
 
     if (this.missionBeacon) {
       this.missionBeacon.rotation.y += dt * 2.4;
@@ -2745,6 +2771,16 @@ export class NuevaLimaEngine {
     if (this.cinematicActive) {
       this.updateTrafficAI(dt, elapsed);
       this.updateOpeningCinematic(dt);
+      return;
+    }
+
+    if (this.metroRide) {
+      this.px = this.world.metroTrain.position.x;
+      this.py = -7.0;
+      this.pz = -230;
+      this.pvx = this.pvy = this.pvz = 0;
+      this.playerRig.group.visible = false;
+      this.updateCamera(dt);
       return;
     }
 
@@ -4144,6 +4180,10 @@ export class NuevaLimaEngine {
 
   private computeInteractionPrompt(): string | null {
     if (this.freeCamera || this.cinematicActive) return null;
+    if (this.metroRide) return '[E] Bajar en la próxima estación · Metro Línea 2';
+    if (!this.activeVehicle && Math.abs(this.pz + 230) < 9 && Math.abs(this.px - this.world.metroTrain.position.x) < 15) return '[E] Subir al tren · Metro Línea 2';
+    if (!this.activeVehicle && Math.abs(this.px - 144) < 4 && this.pz < -190 && this.pz > -224) return 'Bajada a estación Línea 2 · Sigue las escaleras';
+    if (!this.activeVehicle && Math.abs(this.px - 380) < 4 && this.pz < -190 && this.pz > -224) return 'Bajada a estación Línea 2 · Sigue las escaleras';
     if (this.activeVehicle && Math.hypot(this.activeVehicle.x - 130, this.activeVehicle.z + 300) < 12) {
       return '[E] Reparar vehículo en Taller Lima';
     }
