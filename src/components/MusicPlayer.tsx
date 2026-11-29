@@ -11,7 +11,8 @@ interface Track {
 
 export function MusicPlayer() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const autoplayRef = useRef(false);\n  const tracksForCleanupRef = useRef<Track[]>([]);
+  const autoplayRef = useRef(false);
+  const tracksForCleanupRef = useRef<Track[]>([]);
   const [playlist, setPlaylist] = useState<Track[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -49,8 +50,8 @@ export function MusicPlayer() {
   }, [currentTrack?.url]);
 
   useEffect(() => () => {
-    playlist.forEach((track) => URL.revokeObjectURL(track.url));
-  }, [playlist]);
+    tracksForCleanupRef.current.forEach((track) => URL.revokeObjectURL(track.url));
+  }, []);
 
   const addTracks = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
@@ -66,11 +67,9 @@ export function MusicPlayer() {
       size: file.size,
     }));
     if (additions.length) {
-      setPlaylist((old) => {
-        const next = [...old, ...additions];
-        if (!old.length) setCurrentIndex(0);
-        return next;
-      });
+      tracksForCleanupRef.current.push(...additions);
+      if (!playlist.length) setCurrentIndex(0);
+      setPlaylist((old) => [...old, ...additions]);
       setError(rejected ? `${rejected} archivo(s) no eran de audio y se omitieron.` : '');
       setExpanded(true);
     } else {
@@ -114,7 +113,10 @@ export function MusicPlayer() {
 
   const handleEnded = () => {
     if (shuffle && playlist.length > 1) {
-      moveTrack(1);
+      let next = currentIndex;
+      while (next === currentIndex) next = Math.floor(Math.random() * playlist.length);
+      autoplayRef.current = true;
+      setCurrentIndex(next);
     } else if (currentIndex < playlist.length - 1) {
       autoplayRef.current = true;
       setCurrentIndex((index) => index + 1);
