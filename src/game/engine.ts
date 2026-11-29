@@ -1065,7 +1065,7 @@ export class NuevaLimaEngine {
   }
 
   private executeCheatCommand(rawCommand: string) {
-    const command = rawCommand.trim().toUpperCase().replace(/\\s+/g, '');
+    const command = rawCommand.trim().toUpperCase().replace(/\s+/g, '');
     switch (command) {
       case 'SALUD':
         this.health = this.maxHealth;
