@@ -592,6 +592,23 @@ export class NuevaLimaEngine {
       ['taxi', -130, -725, 0],
       ['sports', -265, -620, 0],
       ['police', 260, -465, 0],
+      // Additional everyday traffic to keep the main districts active.
+      ['taxi', 130, 250, Math.PI],
+      ['sports', -130, 250, 0],
+      ['combi', 260, -260, Math.PI / 2],
+      ['mototaxi', 65, -735, 0],
+      ['mototaxi', 195, -650, Math.PI],
+      ['delivery', -130, -500, Math.PI / 2],
+      ['taxi', 0, -790, 0],
+      ['combi', 130, -780, Math.PI],
+      ['sports', 260, -595, Math.PI / 2],
+      ['moto', -265, -465, 0],
+      ['taxi', 390, -195, Math.PI],
+      ['combi', 390, 65, Math.PI / 2],
+      ['delivery', -130, 65, 0],
+      ['mototaxi', 0, -325, Math.PI / 2],
+      ['sports', 130, 195, 0],
+      ['taxi', 260, 195, Math.PI / 2],
     ];
     spawns.forEach(([type, x, z, angle]) => {
       const y = groundHeightAt(x, z);
@@ -643,6 +660,26 @@ export class NuevaLimaEngine {
       ['citizen', 62, -522], // Parque Mayta Cápac S.M.P.
       ['merchant', 12, -590], // Óvalo Habich S.M.P.
       ['citizen', -245, -630], // Callao Puerto / Aduanas
+      ['citizen', -95, 155],
+      ['citizen', -65, 95],
+      ['citizen', 95, 85],
+      ['citizen', 175, 45],
+      ['merchant', 205, -92],
+      ['citizen', 305, -30],
+      ['citizen', 350, -145],
+      ['citizen', -205, -95],
+      ['citizen', -180, -280],
+      ['merchant', 85, -300],
+      ['citizen', 190, -365],
+      ['citizen', 285, -465],
+      ['citizen', -205, -525],
+      ['merchant', -65, -575],
+      ['citizen', 150, -575],
+      ['citizen', 285, -650],
+      ['citizen', 65, -780],
+      ['citizen', -265, -780],
+      ['citizen', 345, 220],
+      ['merchant', 305, 120],
     ];
     citizens.forEach(([role, cx, cz]) => this.spawnEnemy(role, cx, cz));
   }
