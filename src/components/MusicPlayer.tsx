@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { Music2, Pause, Play, Upload, Volume2 } from 'lucide-react';
 
 export function MusicPlayer() {
@@ -18,7 +19,7 @@ export function MusicPlayer() {
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
   }, []);
 
-  const chooseTrack = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const chooseTrack = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('audio/') && !file.name.toLowerCase().endsWith('.mp3')) {
