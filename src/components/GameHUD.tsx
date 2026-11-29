@@ -298,7 +298,7 @@ export function GameHUD({
                 }`}
               >
                 {'★'.repeat(hud.wanted)}
-                <span className="text-slate-600">{'★'.repeat(5 - hud.wanted)}</span>
+                <span className="text-slate-600">{'★'.repeat(6 - hud.wanted)}</span>
               </span>
             </div>
             {!hud.hasPoliceLineOfSight && (
