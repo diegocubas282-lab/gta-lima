@@ -15,6 +15,7 @@ import type {
   PickupKind,
 } from './types';
 import { createBarrelModel, createPickupModel } from './models';
+import { DIAGONAL_AVENUES } from './roads';
 
 export interface WorldColliderDef {
   x: number;
@@ -871,31 +872,53 @@ export function buildLimaWorld(
     scene.add(rMesh);
   });
 
-  // 7a. Diagonal connectors: secondary avenues linking irregular Lima blocks.
+  // 7a. Diagonal avenues are real road surfaces, built segment-by-segment
+  // from the same centerlines rendered on the pause map.
   const diagonalRoadMat = new THREE.MeshStandardMaterial({
     map: vRoadTex,
     normalMap: vRoadNorm,
     normalScale: new THREE.Vector2(0.48, 0.48),
     roughnessMap: vRoadRough,
-    roughness: 0.68,
-    metalness: 0.12,
+    roughness: 0.78,
+    metalness: 0.04,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
+  const diagonalSidewalkMat = new THREE.MeshStandardMaterial({
+    map: textures.concrete,
+    normalMap: textures.concreteNormal,
+    roughness: 0.92,
+  });
   roadMaterials.push(diagonalRoadMat);
-  const diagonalRoutes: Array<{ x: number; z: number; length: number; angle: number }> = [
-    { x: 47.5, z: -75, length: 620, angle: Math.PI / 4.05 },
-    { x: 45, z: -550, length: 520, angle: Math.PI / 4.9 },
-    { x: 45, z: -75, length: 520, angle: -Math.PI / 3.15 },
-  ];
-  diagonalRoutes.forEach((route) => {
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(22, route.length), diagonalRoadMat);
-    road.rotation.x = -Math.PI / 2;
-    road.rotation.y = route.angle;
-    road.position.set(route.x, 0.095, route.z);
-    road.receiveShadow = true;
-    scene.add(road);
+  DIAGONAL_AVENUES.forEach((avenue) => {
+    for (let i = 0; i < avenue.length - 1; i++) {
+      const [ax, az] = avenue[i];
+      const [bx, bz] = avenue[i + 1];
+      // Keep the new connectors on the flat urban basin; the coastal cliff,
+      // river channel and Sierra retain their own terrain/road systems.
+      if (ax < -285 || bx < -285 || ax > 405 || bx > 405) continue;
+      if (az < -855 || bz < -855 || az > 325 || bz > 325) continue;
+      const dx = bx - ax;
+      const dz = bz - az;
+      const length = Math.hypot(dx, dz);
+      if (length < 18) continue;
+      const mx = (ax + bx) * 0.5;
+      const mz = (az + bz) * 0.5;
+      if (mz >= -414 && mz <= -346) continue;
+      const elevation = groundHeightAt(mx, mz);
+      const angle = Math.atan2(dx, dz);
+      const shoulder = new THREE.Mesh(new THREE.BoxGeometry(30, 0.12, length + 3), diagonalSidewalkMat);
+      shoulder.position.set(mx, elevation + 0.035, mz);
+      shoulder.rotation.y = angle;
+      shoulder.receiveShadow = true;
+      scene.add(shoulder);
+      const road = new THREE.Mesh(new THREE.BoxGeometry(22, 0.13, length), diagonalRoadMat);
+      road.position.set(mx, elevation + 0.105, mz);
+      road.rotation.y = angle;
+      road.receiveShadow = true;
+      scene.add(road);
+    }
   });
 
   // 7b. Rompe-muelles (Speed bumps) across Lima & SMP streets
