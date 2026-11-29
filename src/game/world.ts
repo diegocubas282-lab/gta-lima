@@ -291,12 +291,15 @@ export function groundHeightAt(x: number, z: number): number {
     }
   }
 
-  // Metro Línea 2 Entrance Stairwell (x in [141.5, 146.5], z in [-200, -190])
-  if (x >= 141.5 && x <= 146.5 && z >= -200 && z <= -190) {
-    const distFromEntry = Math.max(0, -190 - z);
-    if (distFromEntry >= 4.0) return -1.1;
-    return -(distFromEntry / 4.0) * 1.1;
+  // Línea 2: rampas peatonales continuas hacia el túnel (sin escalón invisible).
+  for (const sx of [144, 380]) {
+    if (x >= sx - 2.8 && x <= sx + 2.8 && z <= -190 && z >= -224) {
+      const t = THREE.MathUtils.clamp((-190 - z) / 34, 0, 1);
+      return -8.2 * t * t * (3 - 2 * t);
+    }
   }
+  // Andén y túnel subterráneo entre ambas estaciones.
+  if (x >= 140 && x <= 384 && z >= -244 && z <= -216) return -8.2;
 
   return 0;
 }
@@ -360,6 +363,7 @@ export interface WorldHandles {
   interiorZones: InteriorZoneDef[];
   interiorDoors: InteractiveDoorState[];
   interiorLootSpots: InteriorLootSpot[];
+  metroTrain: THREE.Group;
 }
 
 function createPalmTree(
@@ -1160,7 +1164,9 @@ export function buildLimaWorld(
   });
   LIMA_BUILDINGS.forEach((b) => {
     const baseY = b.baseY ?? 0;
-    const geo = new THREE.BoxGeometry(b.w, b.h, b.d);
+    const facadeW = b.style === 'modern' ? b.w * 0.9 : b.w;
+    const facadeD = b.style === 'modern' ? b.d * 0.9 : b.d;
+    const geo = new THREE.BoxGeometry(facadeW, b.h, facadeD);
     let wallMat: THREE.MeshStandardMaterial;
 
     if (b.style === 'colonial') {
@@ -1231,8 +1237,8 @@ export function buildLimaWorld(
     scene.add(mesh);
 
     if (b.style !== 'cerro') {
-      const parapet = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.6, 0.85, b.d + 0.6), parapetMat);
-      parapet.position.set(b.x, baseY + b.h - 0.3, b.z);
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(facadeW + 0.12, 0.55, facadeD + 0.12), parapetMat);
+      parapet.position.set(b.x, baseY + b.h - 0.28, b.z);
       scene.add(parapet);
     }
 
@@ -1383,46 +1389,110 @@ export function buildLimaWorld(
     addCollider(260, 0, vz, 2.5, 14.2, 2.9, 'metro_l1_pier');
   }
 
-  // C) Metro de Lima Línea 2: Estación Subterránea Moderna (x = 144, z = -195) - Open Walkable Stairwell
-  const l2Canopy = new THREE.Mesh(
-    new THREE.BoxGeometry(7.2, 0.36, 12.5),
-    new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35, metalness: 0.4 })
-  );
-  l2Canopy.position.set(144, 3.85, -195);
-  l2Canopy.castShadow = true;
-  scene.add(l2Canopy);
-
-  // Open descending 6-step staircase (walkable via groundHeightAt) + side balustrades
-  for (let s = 0; s < 6; s++) {
-    const sy = -(s + 1) * 0.18;
-    const sz = -190.4 - s * 0.65;
-    const step = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.22, 0.72), concreteMat);
-    step.position.set(144, sy, sz);
-    step.receiveShadow = true;
-    scene.add(step);
-  }
-  const l2Landing = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.25, 6.2), concreteMat);
-  l2Landing.position.set(144, -1.22, -197.0);
-  scene.add(l2Landing);
-
-  [-2.8, 2.8].forEach((sideX) => {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.15, 10.5), concreteMat);
-    wall.position.set(144 + sideX, 0.55, -195);
-    scene.add(wall);
-    addCollider(144 + sideX, -1.2, -195, 0.45, 2.4, 10.5, 'metro_l2_rail');
+  // C) Metro Línea 2 jugable: accesos, túnel cubierto, andenes, vías y tren móvil.
+  const metroSignMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.38, metalness: 0.35 });
+  const metroGlassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.18, metalness: 0.48 });
+  const metroYellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 });
+  [144, 380].forEach((sx, idx) => {
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.38, 8.0), metroSignMat);
+    canopy.position.set(sx, 3.7, -190);
+    canopy.castShadow = true;
+    scene.add(canopy);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(5.0, 1.0, 0.16), metroYellowMat);
+    sign.position.set(sx, 4.45, -190);
+    scene.add(sign);
+    // 24 broad steps follow the same continuous ramp profile used by player physics.
+    for (let stepIndex = 0; stepIndex < 24; stepIndex++) {
+      const z = -190.8 - stepIndex * 1.38;
+      const y = groundHeightAt(sx, z);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.16, 1.35), concreteMat);
+      step.position.set(sx, y - 0.08, z);
+      step.receiveShadow = true;
+      scene.add(step);
+    }
+    [-2.9, 2.9].forEach((side) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.0, 33.5), metroSignMat);
+      rail.position.set(sx + side, -3.6, -207);
+      scene.add(rail);
+      addCollider(sx + side, -8.2, -207, 0.22, 7.2, 34, 'metro_l2_ramp_rail');
+    });
   });
-  const l2BackWall = new THREE.Mesh(new THREE.BoxGeometry(6.0, 2.4, 0.45), concreteMat);
-  l2BackWall.position.set(144, 0.0, -200.2);
-  scene.add(l2BackWall);
-  addCollider(144, -1.2, -200.2, 6.0, 2.6, 0.55, 'metro_l2_back');
 
-  const l2Totem = new THREE.Mesh(
-    new THREE.BoxGeometry(0.95, 4.6, 0.95),
-    new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.35 })
-  );
-  l2Totem.position.set(147.8, 2.3, -189.2);
-  scene.add(l2Totem);
-  addCollider(147.8, 0, -189.2, 1.05, 4.6, 1.05, 'metro_l2_totem');
+  const tunnelFloor = new THREE.Mesh(new THREE.BoxGeometry(244, 0.7, 29), concreteMat);
+  tunnelFloor.position.set(262, -8.65, -230);
+  tunnelFloor.receiveShadow = true;
+  scene.add(tunnelFloor);
+  const tunnelRoof = new THREE.Mesh(new THREE.BoxGeometry(244, 0.8, 29), concreteMat);
+  tunnelRoof.position.set(262, -1.15, -230);
+  scene.add(tunnelRoof);
+  [-1, 1].forEach((side) => {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(244, 7.6, 0.8), concreteMat);
+    wall.position.set(262, -4.8, -230 + side * 14.1);
+    wall.receiveShadow = true;
+    scene.add(wall);
+    addCollider(262, -8.2, -230 + side * 14.1, 244, 7.6, 0.9, 'metro_l2_tunnel_wall');
+  });
+  // Two rails and regular sleepers, all below street level.
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.3 });
+  [-1.15, 1.15].forEach((offset) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(238, 0.18, 0.18), railMat);
+    rail.position.set(262, -8.12, -230 + offset);
+    scene.add(rail);
+  });
+  for (let x = 150; x <= 374; x += 3.2) {
+    const sleeper = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.18, 3.2), concreteMat);
+    sleeper.position.set(x, -8.18, -230);
+    scene.add(sleeper);
+  }
+  // Station platforms at both ends of the tunnel.
+  [144, 380].forEach((sx) => {
+    const platform = new THREE.Mesh(new THREE.BoxGeometry(20, 0.35, 7.0), concreteMat);
+    platform.position.set(sx + (sx === 144 ? 10 : -10), -8.0, -230);
+    platform.receiveShadow = true;
+    scene.add(platform);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(20, 0.12, 0.35), metroYellowMat);
+    edge.position.set(platform.position.x, -7.78, -226.45);
+    scene.add(edge);
+  });
+  // Passenger train: articulated-looking carriage with windows, doors and headlights.
+  const metroTrain = new THREE.Group();
+  const trainBodyMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.42, roughness: 0.32 });
+  const trainStripeMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.35, roughness: 0.3 });
+  const trainBody = new THREE.Mesh(new THREE.BoxGeometry(21, 3.0, 3.65), trainBodyMat);
+  trainBody.position.y = 1.65;
+  trainBody.castShadow = true;
+  metroTrain.add(trainBody);
+  const trainStripe = new THREE.Mesh(new THREE.BoxGeometry(21.1, 0.52, 3.72), trainStripeMat);
+  trainStripe.position.y = 1.05;
+  metroTrain.add(trainStripe);
+  for (let side of [-1, 1]) {
+    for (let wx = -8; wx <= 8; wx += 4) {
+      const window = new THREE.Mesh(new THREE.BoxGeometry(2.65, 1.05, 0.08), metroGlassMat);
+      window.position.set(wx, 2.12, side * 1.86);
+      metroTrain.add(window);
+    }
+    for (let dx of [-3.5, 3.5]) {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.15, 0.1), trainBodyMat);
+      door.position.set(dx, 1.55, side * 1.88);
+      metroTrain.add(door);
+    }
+  }
+  const trainFront = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.7, 3.5), trainStripeMat);
+  trainFront.position.set(10.55, 1.6, 0);
+  metroTrain.add(trainFront);
+  for (const z of [-1.05, 1.05]) {
+    const light = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfef3c7 }));
+    light.position.set(10.68, 1.15, z);
+    metroTrain.add(light);
+  }
+  for (const x of [-7, 7]) {
+    const bogie = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.55, 2.8), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.55 }));
+    bogie.position.set(x, 0.22, 0);
+    metroTrain.add(bogie);
+  }
+  metroTrain.position.set(155, -7.5, -230);
+  metroTrain.name = 'metro-linea-2-train';
+  scene.add(metroTrain);
 
   // D) Puerto del Callao (Grúas pórtico y contenedores) + Torre de Control Nuevo Jorge Chávez
   const craneOrangeMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45, metalness: 0.5 });
@@ -1981,5 +2051,6 @@ export function buildLimaWorld(
     interiorZones,
     interiorDoors,
     interiorLootSpots,
+    metroTrain,
   };
 }
