@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { LIMA_BUILDINGS } from './world';
+import { LIMA_BUILDINGS, groundHeightAt } from './world';
+import { DIAGONAL_AVENUES } from './roads';
 
 /**
  * Segunda pasada artística del mapa: carpintería de ventanas, cristales,
@@ -125,4 +126,126 @@ export function buildCityDetail(scene: THREE.Scene): void {
     sign.name = 'smp-local-shop-sign';
     scene.add(sign);
   });
+}
+
+
+/**
+ * Alumbrado vial y cableado urbano de escala barrial. Son mallas instanciadas
+ * sin colisionadores: enriquecen la silueta de la ciudad sin alterar rutas,
+ * navegación, interiores ni física de los vehículos.
+ */
+export function buildStreetInfrastructure(scene: THREE.Scene): void {
+  const poleGeometry = new THREE.CylinderGeometry(0.105, 0.19, 7.2, 8);
+  const armGeometry = new THREE.BoxGeometry(1.55, 0.13, 0.16);
+  const lampGeometry = new THREE.BoxGeometry(0.72, 0.2, 0.34);
+  const metal = new THREE.MeshStandardMaterial({ color: 0x38434b, metalness: 0.78, roughness: 0.42 });
+  const lamp = new THREE.MeshStandardMaterial({
+    color: 0xffe6b0, emissive: 0xffbd66, emissiveIntensity: 1.35,
+    roughness: 0.32, metalness: 0.08,
+  });
+  const poleMatrices: THREE.Matrix4[] = [];
+  const armMatrices: THREE.Matrix4[] = [];
+  const lampMatrices: THREE.Matrix4[] = [];
+  const dummy = new THREE.Object3D();
+
+  const addPole = (x: number, z: number, yaw: number) => {
+    const y = groundHeightAt(x, z);
+    dummy.position.set(x, y + 3.6, z);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    poleMatrices.push(dummy.matrix.clone());
+    dummy.position.set(x + Math.cos(yaw) * 0.68, y + 6.95, z - Math.sin(yaw) * 0.68);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.updateMatrix();
+    armMatrices.push(dummy.matrix.clone());
+    dummy.position.set(x + Math.cos(yaw) * 1.38, y + 6.78, z - Math.sin(yaw) * 1.38);
+    dummy.updateMatrix();
+    lampMatrices.push(dummy.matrix.clone());
+  };
+
+  // Muestras de avenidas diagonales, con luminarias alternadas a ambos lados.
+  for (const avenue of DIAGONAL_AVENUES) {
+    for (let segment = 0; segment + 1 < avenue.length; segment++) {
+      const [ax, az] = avenue[segment];
+      const [bx, bz] = avenue[segment + 1];
+      const length = Math.hypot(bx - ax, bz - az);
+      const count = Math.max(1, Math.floor(length / 74));
+      const yaw = Math.atan2(bz - az, bx - ax);
+      const nx = -(bz - az) / (length || 1);
+      const nz = (bx - ax) / (length || 1);
+      for (let i = 0; i <= count; i++) {
+        const t = (i + 0.5) / (count + 1);
+        const x = THREE.MathUtils.lerp(ax, bx, t);
+        const z = THREE.MathUtils.lerp(az, bz, t);
+        addPole(x + nx * 11, z + nz * 11, yaw);
+        addPole(x - nx * 11, z - nz * 11, yaw + Math.PI);
+      }
+    }
+  }
+
+  // Alumbrado de calles de Lima Norte, sin invadir la manzana del JATO.
+  for (const z of [-565, -735, -820]) {
+    for (const x of [-155, -5, 145, 285, 390]) {
+      addPole(x, z, Math.PI / 2);
+    }
+  }
+
+  const makeInstances = (name: string, geometry: THREE.BufferGeometry, material: THREE.Material, matrices: THREE.Matrix4[]) => {
+    if (!matrices.length) return;
+    const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
+    mesh.name = name;
+    matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    scene.add(mesh);
+  };
+  makeInstances('city-streetlight-poles', poleGeometry, metal, poleMatrices);
+  makeInstances('city-streetlight-arms', armGeometry, metal, armMatrices);
+  makeInstances('city-streetlight-lamps', lampGeometry, lamp, lampMatrices);
+
+  // Postes de concreto y cables aéreos en el tejido residencial de SMP.
+  const utilityPoleGeometry = new THREE.CylinderGeometry(0.16, 0.22, 9.4, 7);
+  const utilityPoleMaterial = new THREE.MeshStandardMaterial({ color: 0x8b8174, roughness: 0.94 });
+  const utilityPoles: THREE.Vector3[] = [];
+  const poleX = [-125, 5, 135, 265, 395];
+  const poleZ = [-575, -735, -825];
+  for (const z of poleZ) {
+    for (const x of poleX) {
+      const y = groundHeightAt(x, z);
+      dummy.position.set(x, y + 4.7, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      const meshMatrix = dummy.matrix.clone();
+      const poleMesh = new THREE.InstancedMesh(utilityPoleGeometry, utilityPoleMaterial, poleX.length * poleZ.length);
+      // The complete pole grid is assembled below in a single instanced mesh.
+      utilityPoles.push(new THREE.Vector3(x, y + 9.25, z));
+      if (x === poleX[0] && z === poleZ[0]) poleMesh.dispose();
+      void meshMatrix;
+    }
+  }
+  const utilityMesh = new THREE.InstancedMesh(utilityPoleGeometry, utilityPoleMaterial, utilityPoles.length);
+  utilityPoles.forEach((p, index) => {
+    dummy.position.set(p.x, p.y - 4.55, p.z);
+    dummy.updateMatrix();
+    utilityMesh.setMatrixAt(index, dummy.matrix);
+  });
+  utilityMesh.name = 'smp-concrete-utility-poles';
+  utilityMesh.instanceMatrix.needsUpdate = true;
+  utilityMesh.castShadow = true;
+  scene.add(utilityMesh);
+
+  const cableMaterial = new THREE.LineBasicMaterial({ color: 0x242b30, transparent: true, opacity: 0.68 });
+  for (const z of poleZ) {
+    const points = poleX.map((x) => new THREE.Vector3(x, groundHeightAt(x, z) + 9.15, z));
+    const curve = new THREE.CatmullRomCurve3(points);
+    const cable = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 64, 0.035, 5, false),
+      new THREE.MeshStandardMaterial({ color: 0x242b30, roughness: 0.9 })
+    );
+    cable.name = 'smp-overhead-utility-cable';
+    scene.add(cable);
+  }
 }
