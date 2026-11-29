@@ -63,11 +63,11 @@ export function Minimap({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const w = 188;
-    const h = 122;
+    const w = 228;
+    const h = 148;
     const cx = w / 2;
     const cy = h / 2;
-    const scale = 0.26;
+    const scale = 0.30;
     const flashPhase = Math.floor(performance.now() / 220) % 2 === 0;
 
     ctx.clearRect(0, 0, w, h);
@@ -356,8 +356,8 @@ export function Minimap({
   const thirdPct = Math.max(0, Math.min(100, inVehicle ? nitro : stamina));
 
   return (
-    <div className="overflow-hidden rounded-lg border border-white/20 bg-[#0b101b]/94 p-1.5 shadow-xl">
-      <canvas ref={canvasRef} width={188} height={122} className="block rounded-sm" />
+    <div className="overflow-hidden rounded-xl border border-white/15 bg-[#0b101b]/88 p-2 shadow-2xl backdrop-blur-md">
+      <canvas ref={canvasRef} width={228} height={148} className="block max-w-full rounded-md" />
 
       {/* Integrated GTA-style base vitals bars: Health (Green), Armor (Blue), Stamina/Nitro (Yellow) */}
       <div className="mt-1.5 grid grid-cols-3 gap-1">
