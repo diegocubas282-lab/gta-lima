@@ -613,7 +613,7 @@ export class NuevaLimaEngine {
       // Sierra viva: taxis, combis, motos y camionetas recorren todo el circuito de montaña.
       ['taxi', 780, -440, Math.PI / 2],
       ['combi', 1050, -760, 0],
-      ['pickup', 1450, -800, Math.PI / 2],
+      ['taxi', 1450, -800, Math.PI / 2],
       ['mototaxi', 1780, -560, 0],
       ['taxi', 1650, -200, Math.PI],
       ['combi', 1820, 150, Math.PI / 2],
