@@ -1819,7 +1819,7 @@ export class NuevaLimaEngine {
 
     ws.ammoInMag--;
     this.fireCooldown = 1 / spec.fireRate;
-    this.recoilOffset = Math.min(0.42, this.recoilOffset + spec.recoilKick);
+    this.recoilOffset = Math.min(0.42, this.recoilOffset + spec.recoilKick);\n    if (!this.activeVehicle) {\n      this.camPitch = THREE.MathUtils.clamp(this.camPitch - spec.recoilKick * (this.isAiming ? 0.045 : 0.07), -0.52, 1.12);\n    }
     this.crosshairSpread = Math.min(26, this.crosshairSpread + spec.recoilKick * 95);
     this.camShake = Math.max(
       this.camShake,
@@ -1848,7 +1848,7 @@ export class NuevaLimaEngine {
     const baseYaw = Math.atan2(baseDir.x, baseDir.z);
     const basePitch = Math.asin(THREE.MathUtils.clamp(baseDir.y, -0.98, 0.98));
     // La escopeta conserva su abanico; el resto es casi exacto al apuntar
-    const effectiveSpread = spec.spread * (spec.pellets > 1 ? (this.isAiming ? 0.4 : 1) : this.isAiming ? 0.1 : 0.45);
+    const effectiveSpread = spec.spread * (spec.pellets > 1 ? (this.isAiming ? 0.36 : 1) : this.isAiming ? 0.075 : 0.38);
 
     if (spec.fireMode === 'throw') {
       const dirX = Math.sin(baseYaw) * Math.cos(basePitch);
@@ -3112,28 +3112,41 @@ export class NuevaLimaEngine {
     const effectiveAccel = boosting ? v.accel * 1.7 : v.accel;
 
     if (throttle !== 0) {
-      v.speed += throttle * effectiveAccel * dt;
+      // S frena primero mientras avanzas; solo entra la marcha atrás al casi detenerse.
+      const brakingAgainstMotion = Math.abs(v.speed) > 1.5 && Math.sign(throttle) !== Math.sign(v.speed);
+      if (brakingAgainstMotion) {
+        v.speed = THREE.MathUtils.damp(v.speed, 0, (handbrake ? 8.5 : 5.8) * surface.gripMult, dt);
+      } else {
+        v.speed += throttle * effectiveAccel * (throttle < 0 ? 0.68 : 1) * dt;
+      }
     } else {
-      v.speed = THREE.MathUtils.damp(v.speed, 0, 2.2 * surface.drag, dt);
+      v.speed = THREE.MathUtils.damp(v.speed, 0, 2.7 * surface.drag, dt);
     }
     if (handbrake) {
-      v.speed = THREE.MathUtils.damp(v.speed, 0, 2.8, dt);
+      v.speed = THREE.MathUtils.damp(v.speed, 0, 1.15, dt);
     }
-    v.speed = THREE.MathUtils.clamp(v.speed, -v.maxSpeed * 0.45, effectiveMax);
+    v.speed = THREE.MathUtils.clamp(v.speed, -v.maxSpeed * 0.42, effectiveMax);
 
-    this.isDrifting = (handbrake || surface.gripMult < 0.78) && Math.abs(v.speed) > 9.5 && Math.abs(steer) > 0;
-    const turnMult = this.isDrifting ? 1.48 : 1.0;
-    const speedFactor = Math.min(1, Math.abs(v.speed) / 8);
+    this.isDrifting =
+      (handbrake && Math.abs(v.speed) > 7 && Math.abs(steer) > 0.12) ||
+      (surface.gripMult < 0.78 && Math.abs(v.speed) > 11 && Math.abs(steer) > 0.12);
+    const turnMult = this.isDrifting ? 1.62 : 1.0;
+    const speedFactor = Math.min(1, Math.abs(v.speed) / 7);
     if (Math.abs(v.speed) > 0.5) {
       v.angle += steer * v.handling * turnMult * speedFactor * (v.speed >= 0 ? 1 : -1) * dt;
     }
 
     const fwdX = Math.sin(v.angle);
     const fwdZ = Math.cos(v.angle);
-    const baseGrip = this.isDrifting ? 4.2 : 11.5;
-    const grip = baseGrip * surface.gripMult;
+    // Menos agarre lateral con freno de mano: conserva inercia y permite corregir el derrape.
+    const baseGrip = this.isDrifting ? 2.35 : 9.6;
+    const grip = baseGrip * surface.gripMult * (handbrake ? 0.82 : 1);
     v.vx = THREE.MathUtils.damp(v.vx, fwdX * v.speed, grip, dt);
     v.vz = THREE.MathUtils.damp(v.vz, fwdZ * v.speed, grip, dt);
+    v.rollVisual = THREE.MathUtils.damp(v.rollVisual, this.isDrifting ? -steer * 0.16 : -steer * 0.035, 7, dt);
+    if (this.isDrifting && Math.random() < 0.72) {
+      this.spawnParticles(v.x - fwdX * v.halfLength * 0.7, v.y + 0.2, v.z - fwdZ * v.halfLength * 0.7, 0xe2e8f0, 2);
+    }
 
     if (surface.particleColor !== null && Math.abs(v.speed) > 10 && Math.random() < (surface.drag > 1.2 ? 0.55 : 0.28)) {
       this.spawnParticles(v.x - fwdX * v.halfLength, v.y + 0.22, v.z - fwdZ * v.halfLength, surface.particleColor, 1);
