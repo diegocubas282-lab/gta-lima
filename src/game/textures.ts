@@ -64,20 +64,22 @@ function buildNormalMapFromHeight(
 }
 
 export function createProceduralTextures(maxAnisotropy: number): ProceduralTextures {
-  const aniso = Math.max(1, Math.min(8, maxAnisotropy));
+  const aniso = Math.max(1, Math.min(16, maxAnisotropy));
 
   // 1. Lima 2026 Asphalt Road + Roughness + Normal Map (512 px = ~12m lane tile)
   const roadCanvas = document.createElement('canvas');
-  roadCanvas.width = 512;
-  roadCanvas.height = 512;
+  roadCanvas.width = 1024;
+  roadCanvas.height = 1024;
   const rCtx = roadCanvas.getContext('2d')!;
+  rCtx.scale(2, 2);
   rCtx.fillStyle = '#242932';
   rCtx.fillRect(0, 0, 512, 512);
 
   const roughCanvas = document.createElement('canvas');
-  roughCanvas.width = 512;
-  roughCanvas.height = 512;
+  roughCanvas.width = 1024;
+  roughCanvas.height = 1024;
   const rgCtx = roughCanvas.getContext('2d')!;
+  rgCtx.scale(2, 2);
   rgCtx.fillStyle = '#b8b8b8';
   rgCtx.fillRect(0, 0, 512, 512);
 
@@ -174,16 +176,18 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
 
   // 1b. Architectural Concrete + Normal + Roughness (AO joints in edges/seams)
   const concCanvas = document.createElement('canvas');
-  concCanvas.width = 256;
-  concCanvas.height = 256;
+  concCanvas.width = 1024;
+  concCanvas.height = 1024;
   const ccCtx = concCanvas.getContext('2d')!;
+  ccCtx.scale(4, 4);
   ccCtx.fillStyle = '#737c88';
   ccCtx.fillRect(0, 0, 256, 256);
 
   const concRoughCanvas = document.createElement('canvas');
-  concRoughCanvas.width = 256;
-  concRoughCanvas.height = 256;
+  concRoughCanvas.width = 1024;
+  concRoughCanvas.height = 1024;
   const crCtx = concRoughCanvas.getContext('2d')!;
+  crCtx.scale(4, 4);
   crCtx.fillStyle = '#d4d4d4';
   crCtx.fillRect(0, 0, 256, 256);
 
