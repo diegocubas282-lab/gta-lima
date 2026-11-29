@@ -167,13 +167,13 @@ export const INTERIOR_WALLS: InteriorWallDef[] = [
   { x: 29.55, y: 0, z: -86, w: 8.9, h: 3.8, d: 0.45 },
   { x: 24, y: 2.55, z: -86, w: 2.2, h: 1.25, d: 0.45 },
 
-  // 2. Refugio Miraflores (h = 3.8 m, east door gap z: 20.9..23.1)
-  { x: -165, y: 0, z: 22, w: 0.45, h: 3.8, d: 20 },
-  { x: -155, y: 0, z: 12, w: 20, h: 3.8, d: 0.45 },
-  { x: -155, y: 0, z: 32, w: 20, h: 3.8, d: 0.45 },
-  { x: -145, y: 0, z: 16.45, w: 0.45, h: 3.8, d: 8.9 },
-  { x: -145, y: 0, z: 27.55, w: 0.45, h: 3.8, d: 8.9 },
-  { x: -145, y: 2.55, z: 22, w: 0.45, h: 1.25, d: 2.2 },
+  // 2. JATO San Martín de Porres (h = 3.8 m, east door gap z: -596.1..-593.9)
+  { x: 55, y: 0, z: -595, w: 0.45, h: 3.8, d: 20 },
+  { x: 65, y: 0, z: -605, w: 20, h: 3.8, d: 0.45 },
+  { x: 65, y: 0, z: -585, w: 20, h: 3.8, d: 0.45 },
+  { x: 75, y: 0, z: -600.55, w: 0.45, h: 3.8, d: 8.9 },
+  { x: 75, y: 0, z: -589.45, w: 0.45, h: 3.8, d: 8.9 },
+  { x: 75, y: 2.55, z: -595, w: 0.45, h: 1.25, d: 2.2 },
 
   // 3. Banco Metropolitano (h = 4.2 m, west door gap z: -164.1..-161.9)
   { x: 294, y: 0, z: -163, w: 0.5, h: 4.2, d: 26 },
@@ -202,7 +202,7 @@ export const INTERIOR_WALLS: InteriorWallDef[] = [
 
 export const INTERIOR_MARKER_LOCATIONS: Array<{ x: number; z: number; name: string }> = [
   { x: 24, z: -86, name: 'Pollería Don Lucho' },
-  { x: -145, z: 22, name: 'JATO · Refugio Miraflores' },
+  { x: 75, z: -595, name: 'JATO · San Martín de Porres' },
   { x: 130, z: -300, name: 'Taller Lima · Reparación' },
   { x: 274, z: -163, name: 'Banco Metropolitano' },
   { x: -115, z: 213, name: 'Casa Familiar · Miraflores' },
@@ -1602,17 +1602,17 @@ export function buildLimaWorld(
   bodegaSign.position.set(24, 3.25, -85.6);
   scene.add(bodegaSign);
 
-  // B) Refugio Miraflores (Malecón, h = 3.8 m)
-  const refugioLight = buildInteriorShell(-155, 22, 20, 20, 3.8, 0xe0f2fe, woodCounterMat);
+  // B) JATO de San Martín de Porres, zona Av. Habich / José Granda (h = 3.8 m)
+  const refugioLight = buildInteriorShell(65, -595, 20, 20, 3.8, 0xe0f2fe, woodCounterMat);
   const refugioTable = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.85, 3.6), bankMarbleMat);
-  refugioTable.position.set(-159, 0.425, 22);
+  refugioTable.position.set(61, 0.425, -595);
   scene.add(refugioTable);
   addCollider(-159, 0, 22, 2.2, 0.9, 3.6, 'interior_table');
   const refugioSign = new THREE.Mesh(
     new THREE.BoxGeometry(0.18, 0.55, 3.8),
     new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 })
   );
-  refugioSign.position.set(-144.6, 3.25, 22);
+  refugioSign.position.set(75.4, 3.25, -595);
   scene.add(refugioSign);
 
   // C) Banco Metropolitano (Centro Histórico, h = 4.2 m)
@@ -1665,13 +1665,13 @@ export function buildLimaWorld(
       light: bodegaLight,
     },
     {
-      id: 'refugio_miraflores',
-      name: 'JATO · Refugio Miraflores',
+      id: 'refugio_smp',
+      name: 'JATO · San Martín de Porres',
       kind: 'refugio',
-      minX: -165,
-      maxX: -145,
-      minZ: 12,
-      maxZ: 32,
+      minX: 55,
+      maxX: 75,
+      minZ: -605,
+      maxZ: -585,
       roofY: 3.8,
       light: refugioLight,
     },
@@ -1727,10 +1727,10 @@ export function buildLimaWorld(
     },
     {
       id: 'door_refugio',
-      interiorId: 'refugio_miraflores',
-      hingeX: -145,
+      interiorId: 'refugio_smp',
+      hingeX: 75,
       hingeY: 0,
-      hingeZ: 20.9,
+      hingeZ: -596.1,
       baseAngle: -Math.PI / 2,
       width: 2.2,
       height: 2.55,
@@ -1831,10 +1831,10 @@ export function buildLimaWorld(
       id: 'loot_refugio_stash',
       interiorId: 'refugio_miraflores',
       kind: 'stash',
-      label: '[E] JATO: Guardar partida, depositar efectivo y curar',
-      x: -157,
+      label: '[E] JATO SMP: Guardar partida, depositar efectivo y curar',
+      x: 63,
       y: 0,
-      z: 22,
+      z: -595,
       rewardCash: 0,
       wantedIncrease: 0,
     },
