@@ -3519,18 +3519,36 @@ export class NuevaLimaEngine {
       }
 
       if (v.isPoliceChaser && this.wanted > 0) {
-        const dx = this.px - v.x;
-        const dz = this.pz - v.z;
-        const dist = Math.hypot(dx, dz);
-        const targetAng = Math.atan2(dx, dz);
-        let diff = targetAng - v.angle;
+        // Persecución por la red vial: la patrulla sigue calles y cruces en vez
+        // de apuntar en línea recta contra fachadas, plazas o manzanas.
+        let chaseRoute = this.routes.get(v.id);
+        if (!chaseRoute) {
+          chaseRoute = nearestRoute(v.x, v.z, v.angle, false);
+          this.routes.set(v.id, chaseRoute);
+        }
+        let chaseGuide = steer(chaseRoute, v.x, v.z);
+        if (chaseGuide.lost) {
+          chaseRoute = nearestRoute(v.x, v.z, v.angle, false);
+          this.routes.set(v.id, chaseRoute);
+          chaseGuide = steer(chaseRoute, v.x, v.z);
+        }
+        const dist = Math.hypot(this.px - v.x, this.pz - v.z);
+        let chaseHeading = chaseGuide.heading;
+        // Solo en proximidad y con línea de visión permite cerrar el último tramo.
+        if (dist < 24 && this.hasLineOfSight(v.x, v.z, this.px, this.pz)) {
+          chaseHeading = Math.atan2(this.px - v.x, this.pz - v.z);
+        }
+        v.aiTargetAngle = chaseHeading;
+        let diff = chaseHeading - v.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        v.angle += THREE.MathUtils.clamp(diff, -1, 1) * 2.4 * dt;
-        v.speed = dist > 16 ? v.maxSpeed * 0.85 : 0;
+        const turnRate = chaseGuide.turning ? 1.65 : 2.15;
+        v.angle += THREE.MathUtils.clamp(diff * 2.2, -turnRate, turnRate) * dt;
+        const chaseSpeed = dist > 75 ? v.maxSpeed * 0.9 : dist > 24 ? v.maxSpeed * 0.78 : dist > 10 ? v.maxSpeed * 0.52 : 4;
+        v.speed = THREE.MathUtils.damp(v.speed, chaseSpeed, 2.8, dt);
 
         if (v.sirenRed && v.sirenBlue && v.sirenLight) {
-          const flash = Math.sin(elapsed * 16) > 0;
+          const flash = Math.sin(elapsed * 16 + v.id) > 0;
           v.sirenRed.visible = flash;
           v.sirenBlue.visible = !flash;
           v.sirenLight.color.setHex(flash ? 0xef4444 : 0x3b82f6);
@@ -3752,9 +3770,20 @@ export class NuevaLimaEngine {
         if (this.wanted >= 6 && activeCops === 0) this.pushNotification('Despliegue militar en la zona', 'warning');
         this.spawnEnemy(kind, sx, sz);
 
-        // Assign nearest police car to pursue
-        const freeCopCar = this.vehicles.find((v) => v.type === 'police' && !v.isDestroyed && v !== this.activeVehicle);
-        if (freeCopCar) freeCopCar.isPoliceChaser = true;
+        // Despliega varias patrullas según el nivel de búsqueda.
+        const desiredPatrols = this.wanted >= 5 ? 3 : this.wanted >= 3 ? 2 : 1;
+        const activePatrols = this.vehicles.filter((v) => v.type === 'police' && v.isPoliceChaser && !v.isDestroyed).length;
+        const availablePatrols = this.vehicles
+          .filter((v) => v.type === 'police' && !v.isDestroyed && v !== this.activeVehicle && !v.isPoliceChaser)
+          .sort((a, b) => Math.hypot(a.x - this.px, a.z - this.pz) - Math.hypot(b.x - this.px, b.z - this.pz));
+        for (let patrol = activePatrols; patrol < desiredPatrols && availablePatrols.length; patrol++) {
+          const car = availablePatrols.shift()!;
+          car.isPoliceChaser = true;
+          this.routes.set(car.id, nearestRoute(car.x, car.z, car.angle, false));
+        }
+        if (activePatrols === 0 && desiredPatrols > 0) {
+          this.pushNotification('Patrullas motorizadas desplegadas: persecución en curso', 'warning');
+        }
       }
     }
 
