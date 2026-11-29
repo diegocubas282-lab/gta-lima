@@ -302,6 +302,41 @@ class SoundEngine {
     this.playNoise(0.14, 1200, 'bandpass', 0.12, 320);
   }
 
+  /** Original short rock intro: power-chord guitar, bass and a simple drum pulse. */
+  private introRockPlayed = false;
+
+  public playIntroRock() {
+    if (this.introRockPlayed || this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.introRockPlayed = true;
+
+    const bpm = 112;
+    const beat = 60 / bpm;
+    const roots = [110, 98, 130.81, 87.31];
+    for (let bar = 0; bar < roots.length; bar++) {
+      const root = roots[bar];
+      for (let step = 0; step < 4; step++) {
+        const delay = (bar * 4 + step) * beat;
+        // Distorted power chords and a low bass line.
+        if (step === 0 || step === 2) {
+          [root, root * 1.5, root * 2].forEach((freq) => {
+            this.playTone(freq, freq * 0.985, 'sawtooth', beat * 0.72, 0.035, delay);
+          });
+        }
+        this.playTone(root / 2, root / 2, 'triangle', 0.18, 0.055, delay);
+        // Kick on beats 1 and 3; snare on beats 2 and 4.
+        if (step === 0 || step === 2) {
+          this.playTone(105, 48, 'sine', 0.16, 0.16, delay);
+        } else {
+          this.playTone(190, 95, 'triangle', 0.11, 0.075, delay);
+        }
+        // A short high-frequency tick keeps the rock groove moving.
+        this.playTone(7200, 4200, 'square', 0.025, 0.008, delay);
+      }
+    }
+  }
+
   public playPickup() {
     this.playTone(523, 659, 'triangle', 0.09, 0.12);
     this.playTone(659, 987, 'triangle', 0.13, 0.12, 0.08);
