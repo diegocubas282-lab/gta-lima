@@ -28,3 +28,29 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  }
+
+  button,
+  input,
+  select {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid rgba(251, 191, 36, 0.9);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    color: #0b1020;
+    background: rgba(251, 191, 36, 0.72);
+  }
+}
