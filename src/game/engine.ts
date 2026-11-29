@@ -111,6 +111,8 @@ function getWantedTierLabel(stars: number): string {
       return 'Nivel 4 · Escuadrón Táctico SUAT';
     case 5:
       return 'Nivel 5 · Fuerzas Especiales + Heli';
+    case 6:
+      return 'Nivel 6 · Ejército + Helicópteros';
     default:
       return 'Sin Búsqueda';
   }
@@ -143,7 +145,10 @@ export class NuevaLimaEngine {
   private missionRing!: THREE.Mesh;
   private helicopterGroup!: THREE.Group;
   private helicopterRotor!: THREE.Mesh;
+  private helicopterRotorCross!: THREE.Mesh;
+  private helicopterTailRotor!: THREE.Mesh;
   private helicopterSpot!: THREE.Mesh;
+  private helicopterNavLights: THREE.Mesh[] = [];
 
   private frameId = 0;
   private timeoutId = 0;
@@ -399,6 +404,38 @@ export class NuevaLimaEngine {
     );
     this.helicopterRotor.position.y = 1.65;
     this.helicopterGroup.add(this.helicopterRotor);
+    this.helicopterRotorCross = new THREE.Mesh(
+      new THREE.BoxGeometry(0.65, 0.14, 12.5),
+      new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.82, roughness: 0.28 })
+    );
+    this.helicopterRotorCross.position.y = 1.66;
+    this.helicopterGroup.add(this.helicopterRotorCross);
+    this.helicopterTailRotor = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 3.2, 0.42),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.7, roughness: 0.3 })
+    );
+    this.helicopterTailRotor.position.set(0, 0.45, -9.05);
+    this.helicopterGroup.add(this.helicopterTailRotor);
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, roughness: 0.16, metalness: 0.22, transparent: true, opacity: 0.72, clearcoat: 0.9, clearcoatRoughness: 0.12 });
+    const cockpit = new THREE.Mesh(new THREE.BoxGeometry(2.55, 1.35, 2.15), glassMat);
+    cockpit.position.set(0, 0.38, 2.55);
+    this.helicopterGroup.add(cockpit);
+    const skidMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.72, roughness: 0.38 });
+    for (const side of [-1, 1]) {
+      const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 7.8, 8), skidMat);
+      skid.rotation.x = Math.PI / 2;
+      skid.position.set(side * 1.25, -1.45, 0.1);
+      this.helicopterGroup.add(skid);
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.0, 8), skidMat);
+      strut.position.set(side * 1.25, -0.92, 1.4);
+      this.helicopterGroup.add(strut);
+    }
+    const navRed = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    const navGreen = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+    navRed.position.set(-1.72, 0.2, 0);
+    navGreen.position.set(1.72, 0.2, 0);
+    this.helicopterGroup.add(navRed, navGreen);
+    this.helicopterNavLights = [navRed, navGreen];
 
     this.helicopterSpot = new THREE.Mesh(
       new THREE.ConeGeometry(16, 62, 16, 1, true),
@@ -1726,7 +1763,7 @@ export class NuevaLimaEngine {
             'warning'
           );
           if (spot.wantedIncrease > 0) {
-            this.raiseWanted(Math.min(5, Math.max(this.wanted, spot.wantedIncrease)));
+            this.raiseWanted(Math.min(6, Math.max(this.wanted, spot.wantedIncrease)));
           }
         }
         this.pushHUD(true);
@@ -2062,7 +2099,7 @@ export class NuevaLimaEngine {
 
   private raiseWanted(targetStars: number) {
     if (targetStars > this.wanted) {
-      this.wanted = Math.min(5, targetStars);
+      this.wanted = Math.min(6, targetStars);
       this.wantedCooldown = 0;
       this.showBanner(getWantedTierLabel(this.wanted), 2.2);
     }
@@ -2268,8 +2305,8 @@ export class NuevaLimaEngine {
       this.kills++;
       this.score += e.kind === 'suat' ? 300 : e.kind === 'gang' || e.kind === 'police' ? 150 : 25;
       this.money += e.kind === 'suat' ? 220 : e.kind === 'gang' || e.kind === 'police' ? 110 : 35;
-      if (this.wanted < 5 && (e.kind === 'police' || e.kind === 'suat')) {
-        this.raiseWanted(Math.min(5, this.wanted + 1));
+      if (this.wanted < 6 && (e.kind === 'police' || e.kind === 'suat')) {
+        this.raiseWanted(Math.min(6, this.wanted + 1));
       }
       if (e.kind === 'gang' && this.mission?.type === 'eliminate' && this.mission.remainingTargets > 0) {
         this.mission.remainingTargets = Math.max(0, this.mission.remainingTargets - 1);
@@ -3508,7 +3545,7 @@ export class NuevaLimaEngine {
   private updateEnemiesAndPolice(dt: number, elapsed: number) {
     // Spawn escalating Police / SUAT forces based on Wanted Level (1..5)
     if (this.wanted > 0) {
-      const targetUnits = this.wanted >= 4 ? 5 : this.wanted >= 2 ? 3 : 2;
+      const targetUnits = this.wanted >= 6 ? 9 : this.wanted >= 4 ? 6 : this.wanted >= 2 ? 3 : 2;
       const activeCops = this.enemies.filter((e) => e.kind === 'police' || e.kind === 'suat').length;
       this.policeSpawnTimer -= dt;
       if (activeCops < targetUnits && this.policeSpawnTimer <= 0) {
@@ -3517,6 +3554,7 @@ export class NuevaLimaEngine {
         const sx = THREE.MathUtils.clamp(this.px + Math.cos(ang) * 65, -360, HILLS_MAX_X - 30);
         const sz = THREE.MathUtils.clamp(this.pz + Math.sin(ang) * 65, -380, 380);
         const kind = this.wanted >= 4 ? 'suat' : 'police';
+        if (this.wanted >= 6 && activeCops === 0) this.pushNotification('Despliegue militar en la zona', 'warning');
         this.spawnEnemy(kind, sx, sz);
 
         // Assign nearest police car to pursue
@@ -3677,7 +3715,7 @@ export class NuevaLimaEngine {
       }
     }
 
-    if (this.wanted === 5 && this.helicopterGroup.visible) {
+    if (this.wanted >= 5 && this.helicopterGroup.visible) {
       const hDist = Math.hypot(this.helicopterGroup.position.x - this.px, this.helicopterGroup.position.z - this.pz);
       if (hDist < 42 && this.hasLineOfSight(this.helicopterGroup.position.x, this.helicopterGroup.position.z, this.px, this.pz)) {
         anyPoliceLoS = true;
@@ -3739,7 +3777,12 @@ export class NuevaLimaEngine {
       this.helicopterGroup.position.z = THREE.MathUtils.damp(this.helicopterGroup.position.z, orbitZ, 2.5, dt);
       this.helicopterGroup.position.y = this.py + 58;
       this.helicopterGroup.lookAt(this.px, this.py, this.pz);
-      this.helicopterRotor.rotation.y += dt * 28;
+      this.helicopterRotor.rotation.y += dt * 30;
+      this.helicopterRotorCross.rotation.y += dt * 30;
+      this.helicopterTailRotor.rotation.z += dt * 42;
+      const navPulse = 0.35 + Math.abs(Math.sin(elapsed * 5.5)) * 0.65;
+      this.helicopterNavLights.forEach((light) => ((light.material as THREE.MeshBasicMaterial).opacity = navPulse));
+      this.helicopterSpot.rotation.y = Math.sin(elapsed * 0.42) * 0.22;
     } else {
       this.helicopterGroup.visible = false;
     }
