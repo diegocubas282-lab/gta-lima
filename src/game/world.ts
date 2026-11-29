@@ -182,6 +182,22 @@ export const INTERIOR_WALLS: InteriorWallDef[] = [
   { x: 274, y: 0, z: -170.05, w: 0.5, h: 4.2, d: 11.9 },
   { x: 274, y: 0, z: -155.95, w: 0.5, h: 4.2, d: 11.9 },
   { x: 274, y: 2.65, z: -163, w: 0.5, h: 1.55, d: 2.2 },
+
+  // 4. Casa familiar Miraflores: puerta sur con vano de 2.2 m.
+  { x: -115, y: 0, z: 197, w: 16, h: 3.8, d: 0.45 },
+  { x: -123, y: 0, z: 205, w: 0.45, h: 16, d: 0.45 },
+  { x: -107, y: 0, z: 205, w: 0.45, h: 16, d: 0.45 },
+  { x: -120.5, y: 0, z: 213, w: 9, h: 3.8, d: 0.45 },
+  { x: -109.5, y: 0, z: 213, w: 9, h: 3.8, d: 0.45 },
+  { x: -115, y: 2.55, z: 213, w: 2.2, h: 1.25, d: 0.45 },
+
+  // 5. Casa urbana Lima Centro: segundo interior residencial explorable.
+  { x: 130, y: 0, z: 197, w: 16, h: 3.8, d: 0.45 },
+  { x: 122, y: 0, z: 205, w: 0.45, h: 16, d: 0.45 },
+  { x: 138, y: 0, z: 205, w: 0.45, h: 16, d: 0.45 },
+  { x: 124.5, y: 0, z: 213, w: 5, h: 3.8, d: 0.45 },
+  { x: 135.5, y: 0, z: 213, w: 5, h: 3.8, d: 0.45 },
+  { x: 130, y: 2.55, z: 213, w: 2.2, h: 1.25, d: 0.45 },
 ];
 
 export const INTERIOR_MARKER_LOCATIONS: Array<{ x: number; z: number; name: string }> = [
@@ -1617,6 +1633,23 @@ export function buildLimaWorld(
   bancoSign.position.set(273.6, 3.55, -163);
   scene.add(bancoSign);
 
+  // Dos viviendas con interiores completos y accesibles a pie.
+  const casaMirafloresLight = buildInteriorShell(-115, 205, 16, 16, 3.8, 0xfef3c7, woodCounterMat);
+  const casaMirafloresBed = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.55, 2.3), bankMarbleMat);
+  casaMirafloresBed.position.set(-119, 0.35, 201);
+  scene.add(casaMirafloresBed);
+  const casaMirafloresTable = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.78, 1.4), woodCounterMat);
+  casaMirafloresTable.position.set(-111, 0.39, 208);
+  scene.add(casaMirafloresTable);
+
+  const casaCentroLight = buildInteriorShell(130, 205, 16, 16, 3.8, 0xdbeafe, interiorTileMat);
+  const casaCentroSofa = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.85, 1.25), woodCounterMat);
+  casaCentroSofa.position.set(134, 0.43, 201);
+  scene.add(casaCentroSofa);
+  const casaCentroTable = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.72, 1.5), bankMarbleMat);
+  casaCentroTable.position.set(126, 0.36, 208);
+  scene.add(casaCentroTable);
+
   const interiorZones: InteriorZoneDef[] = [
     {
       id: 'bodega_lucho',
@@ -1650,6 +1683,28 @@ export function buildLimaWorld(
       maxZ: -150,
       roofY: 4.2,
       light: bancoLight,
+    },
+    {
+      id: 'casa_miraflores',
+      name: 'Casa Familiar · Miraflores',
+      kind: 'bodega',
+      minX: -123,
+      maxX: -107,
+      minZ: 197,
+      maxZ: 213,
+      roofY: 3.8,
+      light: casaMirafloresLight,
+    },
+    {
+      id: 'casa_centro',
+      name: 'Casa Urbana · Lima Centro',
+      kind: 'bodega',
+      minX: 122,
+      maxX: 138,
+      minZ: 197,
+      maxZ: 213,
+      roofY: 3.8,
+      light: casaCentroLight,
     },
   ];
 
@@ -1693,6 +1748,32 @@ export function buildLimaWorld(
       thickness: 0.14,
       color: 0x16a34a,
       glass: true,
+    },
+    {
+      id: 'door_casa_miraflores',
+      interiorId: 'casa_miraflores',
+      hingeX: -116.1,
+      hingeY: 0,
+      hingeZ: 213,
+      baseAngle: 0,
+      width: 2.2,
+      height: 2.55,
+      thickness: 0.12,
+      color: 0x92400e,
+      glass: false,
+    },
+    {
+      id: 'door_casa_centro',
+      interiorId: 'casa_centro',
+      hingeX: 128.9,
+      hingeY: 0,
+      hingeZ: 213,
+      baseAngle: 0,
+      width: 2.2,
+      height: 2.55,
+      thickness: 0.12,
+      color: 0x0f766e,
+      glass: false,
     },
   ];
 
