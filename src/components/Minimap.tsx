@@ -1,388 +1,63 @@
 import { useEffect, useRef } from 'react';
 import type { MapWaypoint, MinimapBlip, MissionState } from '../game/types';
-import { HILL_LINKS, HILL_LOOP, MOUNTAIN } from '../game/terrain';
-import { ROADWORK_ZONES } from '../game/world';
 
 interface MinimapProps {
-  playerX: number;
-  playerZ: number;
-  playerYaw: number;
-  camYaw: number;
-  wanted: number;
-  health: number;
-  maxHealth: number;
-  armor: number;
-  maxArmor: number;
-  stamina: number;
-  nitro: number;
-  inVehicle: boolean;
-  mission: MissionState | null;
-  waypoint: MapWaypoint | null;
-  blips: MinimapBlip[];
+  playerX:number; playerZ:number; playerYaw:number; camYaw:number; wanted:number;
+  health:number; maxHealth:number; armor:number; maxArmor:number; stamina:number;
+  nitro:number; inVehicle:boolean; mission:MissionState|null;
+  waypoint:MapWaypoint|null; blips:MinimapBlip[];
 }
+const XR=[-335,-265,-130,0,130,260,390], ZR=[-855,-725,-595,-465,-325,-195,-65,65,195,325];
 
-const X_ROADS = [-335, -265, -130, 0, 130, 260, 390];
-const Z_ROADS = [-855, -725, -595, -465, -325, -195, -65, 65, 195, 325];
-const BRIDGES = [-130, 0, 130, 260];
-
-function nearestValue(val: number, list: number[]): number {
-  let best = list[0];
-  let bestD = Math.abs(val - best);
-  for (const item of list) {
-    const d = Math.abs(val - item);
-    if (d < bestD) {
-      bestD = d;
-      best = item;
-    }
+export function Minimap({playerX,playerZ,playerYaw,camYaw,wanted,health,maxHealth,armor,maxArmor,stamina,nitro,inVehicle,mission,waypoint,blips}:MinimapProps) {
+ const canvasRef=useRef<HTMLCanvasElement|null>(null);
+ useEffect(()=>{
+  const canvas=canvasRef.current,ctx=canvas?.getContext('2d'); if(!canvas||!ctx)return;
+  const w=420,h=224,cx=w/2,cy=h/2,scale=.4,flash=Math.floor(performance.now()/220)%2===0;
+  ctx.clearRect(0,0,w,h);ctx.fillStyle='#383838';ctx.fillRect(0,0,w,h);
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(camYaw);
+  const p=(x:number,z:number)=>({x:(x-playerX)*scale,y:(z-playerZ)*scale});
+  // Urban blocks and individual building footprints.
+  for(let i=0;i<XR.length-1;i++)for(let j=0;j<ZR.length-1;j++){
+   const a=p(XR[i]+10,ZR[j]+10),b=p(XR[i+1]-10,ZR[j+1]-10);
+   if(b.x< -250||a.x>250||b.y< -150||a.y>150)continue;
+   const seed=(i*17+j*31)%5;ctx.fillStyle=seed===0?'#56585a':'#484a4c';ctx.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);
+   const cols=seed%2?2:3,rows=seed%3===0?3:2;
+   for(let x=0;x<cols;x++)for(let z=0;z<rows;z++){
+    const padX=5+(i+x*3)%4,padZ=5+(j+z*2)%4,bw=(b.x-a.x-padX*2)/cols-3,bh=(b.y-a.y-padZ*2)/rows-3;
+    if(bw>2&&bh>2){ctx.fillStyle=(x+z+seed)%4===0?'#a1a1a1':'#858789';ctx.fillRect(a.x+padX+x*(bw+3),a.y+padZ+z*(bh+3),bw,bh);}
+   }
   }
-  return best;
-}
-
-export function Minimap({
-  playerX,
-  playerZ,
-  playerYaw,
-  camYaw,
-  wanted,
-  health,
-  maxHealth,
-  armor,
-  maxArmor,
-  stamina,
-  nitro,
-  inVehicle,
-  mission,
-  waypoint,
-  blips,
-}: MinimapProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const w = 228;
-    const h = 148;
-    const cx = w / 2;
-    const cy = h / 2;
-    const scale = 0.30;
-    const flashPhase = Math.floor(performance.now() / 220) % 2 === 0;
-
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#090e18';
-    ctx.fillRect(0, 0, w, h);
-
-    // Rotate radar space around player based on camera yaw (GTA-style rotating radar)
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(camYaw);
-
-    const toLocal = (wx: number, wz: number) => ({
-      x: (wx - playerX) * scale,
-      y: (wz - playerZ) * scale,
-    });
-
-    // Pacific Ocean west of x = -386
-    const oceanX = toLocal(-386, playerZ).x;
-    ctx.fillStyle = '#0c4a6e';
-    ctx.fillRect(-400, -400, Math.max(0, oceanX + 400), 800);
-
-    // Cerro hillside east of x = 405
-    const cerroX = toLocal(405, playerZ).x;
-    ctx.fillStyle = '#3f2e21';
-    ctx.fillRect(cerroX, -400, 400, 800);
-
-    // Río Rímac channel (z in [-402, -358])
-    const rimacTop = toLocal(playerX, -402).y;
-    const rimacBottom = toLocal(playerX, -358).y;
-    ctx.fillStyle = '#075985';
-    ctx.fillRect(oceanX, rimacTop, 800, rimacBottom - rimacTop);
-
-    // Callao Port & Nuevo Terminal Jorge Chávez tarmac zone (northwest)
-    const callaoLeft = toLocal(-350, -860);
-    const callaoRight = toLocal(-140, -455);
-    ctx.fillStyle = 'rgba(30, 58, 95, 0.55)';
-    ctx.fillRect(
-      callaoLeft.x,
-      callaoLeft.y,
-      callaoRight.x - callaoLeft.x,
-      callaoRight.y - callaoLeft.y
-    );
-
-    // Lima street grid (including S.M.P. north of Río Rímac + bridges)
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.34)';
-    ctx.lineWidth = 4.2;
-    X_ROADS.forEach((rx) => {
-      const lx = toLocal(rx, playerZ).x;
-      ctx.beginPath();
-      ctx.moveTo(lx, -350);
-      ctx.lineTo(lx, 350);
-      ctx.stroke();
-    });
-    Z_ROADS.forEach((rz) => {
-      const ly = toLocal(playerX, rz).y;
-      ctx.beginPath();
-      ctx.moveTo(oceanX + 8, ly);
-      ctx.lineTo(cerroX, ly);
-      ctx.stroke();
-    });
-
-    // Nacimiento del río en la montaña
-    ctx.strokeStyle = '#075985';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    const spring = toLocal(MOUNTAIN.x - 18, MOUNTAIN.z);
-    const mouth = toLocal(402, MOUNTAIN.z);
-    ctx.moveTo(spring.x, spring.y);
-    ctx.lineTo(mouth.x, mouth.y);
-    ctx.stroke();
-
-    // Carreteras de los cerros
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)';
-    ctx.lineWidth = 3;
-    [[...HILL_LOOP, HILL_LOOP[0]], ...HILL_LINKS.map((l) => [...l.points, HILL_LOOP[l.loopIndex]])].forEach((line) => {
-      ctx.beginPath();
-      line.forEach(([x, z], i) => {
-        const p = toLocal(x, z);
-        if (i) ctx.lineTo(p.x, p.y);
-        else ctx.moveTo(p.x, p.y);
-      });
-      ctx.stroke();
-    });
-
-    // Vía Expresa Segregated Metropolitano BRT Corridor (x = 0)
-    const metroBrtX = toLocal(0, playerZ).x;
-    ctx.strokeStyle = 'rgba(220, 38, 38, 0.65)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(metroBrtX, -350);
-    ctx.lineTo(metroBrtX, 350);
-    ctx.stroke();
-
-    // Metro de Lima Línea 1 Elevated Viaduct (x = 260)
-    const metroL1X = toLocal(260, playerZ).x;
-    ctx.save();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([3, 3]);
-    ctx.beginPath();
-    ctx.moveTo(metroL1X, -350);
-    ctx.lineTo(metroL1X, 350);
-    ctx.stroke();
-    ctx.restore();
-
-    // Roadwork / Desvío por Obras markers
-    for (const rw of ROADWORK_ZONES) {
-      const rwp = toLocal(rw.x, rw.z);
-      ctx.fillStyle = 'rgba(249, 115, 22, 0.78)';
-      ctx.beginPath();
-      ctx.arc(rwp.x, rwp.y, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Parque Kennedy & Parque Mayta Cápac green zones
-    ctx.fillStyle = 'rgba(22, 163, 74, 0.48)';
-    const pk = toLocal(65, 0);
-    ctx.fillRect(pk.x - 10, pk.y - 10, 20, 20);
-    const smp = toLocal(65, -530);
-    ctx.fillRect(smp.x - 11, smp.y - 11, 22, 22);
-
-    // GPS Route along Lima avenue grid (waypoint takes priority over mission)
-    const gpsTarget = waypoint
-      ? { x: waypoint.x, z: waypoint.z, color: '#22d3ee' }
-      : mission
-      ? { x: mission.targetX, z: mission.targetZ, color: '#facc15' }
-      : null;
-
-    if (gpsTarget) {
-      const startRoadX = nearestValue(playerX, X_ROADS);
-      const startRoadZ = nearestValue(playerZ, Z_ROADS);
-      const endRoadX = nearestValue(gpsTarget.x, X_ROADS);
-      const endRoadZ = nearestValue(gpsTarget.z, Z_ROADS);
-
-      const points: Array<[number, number]> = [[playerX, playerZ]];
-      const crossesRimac =
-        (playerZ > -358 && gpsTarget.z < -402) ||
-        (playerZ < -402 && gpsTarget.z > -358);
-
-      if (crossesRimac) {
-        const bridgeX = nearestValue((playerX + gpsTarget.x) * 0.5, BRIDGES);
-        points.push([playerX, startRoadZ]);
-        points.push([bridgeX, startRoadZ]);
-        points.push([bridgeX, endRoadZ]);
-        points.push([gpsTarget.x, endRoadZ]);
-      } else {
-        points.push([startRoadX, playerZ]);
-        points.push([startRoadX, endRoadZ]);
-        points.push([endRoadX, endRoadZ]);
-      }
-      points.push([gpsTarget.x, gpsTarget.z]);
-
-      ctx.strokeStyle = gpsTarget.color;
-      ctx.lineWidth = 2.6;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      points.forEach(([px, pz], idx) => {
-        const pt = toLocal(px, pz);
-        if (idx === 0) ctx.moveTo(pt.x, pt.y);
-        else ctx.lineTo(pt.x, pt.y);
-      });
-      ctx.stroke();
-    }
-
-    // Police Vision Cones (blue/red alternating cones during Wanted pursuit)
-    if (wanted > 0) {
-      for (const b of blips) {
-        if (b.kind !== 'police') continue;
-        const p = toLocal(b.x, b.z);
-        const facing = b.yaw ?? 0;
-        const coneLen = 24;
-        const spread = 0.36;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        // World +Z is down (+Y), +X is right (+X); yaw 0 faces +Z
-        const dirAngle = Math.PI / 2 - facing;
-        ctx.fillStyle = flashPhase
-          ? 'rgba(56, 189, 248, 0.28)'
-          : 'rgba(244, 63, 94, 0.28)';
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, coneLen, dirAngle - spread, dirAngle + spread);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-
-    // Blips (interiors, enemies, citizens, police, vehicles, pickups)
-    for (const b of blips) {
-      if (b.kind === 'mission' || b.kind === 'waypoint') continue;
-      const p = toLocal(b.x, b.z);
-      if (b.kind === 'interior') {
-        ctx.fillStyle = '#fbbf24';
-        ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5);
-      } else if (b.kind === 'enemy') {
-        ctx.fillStyle = '#f43f5e';
-        ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5);
-      } else if (b.kind === 'citizen') {
-        ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
-        ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
-      } else if (b.kind === 'police') {
-        ctx.fillStyle = flashPhase ? '#38bdf8' : '#f43f5e';
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (b.kind === 'pickup') {
-        ctx.fillStyle = '#22c55e';
-        ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
-      } else {
-        ctx.fillStyle = 'rgba(226, 232, 240, 0.52)';
-        ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
-      }
-    }
-
-    ctx.restore();
-
-    // Clamped Mission Beacon on minimap edge
-    if (mission) {
-      const dx = (mission.targetX - playerX) * scale;
-      const dz = (mission.targetZ - playerZ) * scale;
-      const cos = Math.cos(camYaw);
-      const sin = Math.sin(camYaw);
-      const rx = dx * cos - dz * sin;
-      const ry = dx * sin + dz * cos;
-      const clampedX = Math.max(8, Math.min(w - 8, cx + rx));
-      const clampedY = Math.max(8, Math.min(h - 8, cy + ry));
-      ctx.fillStyle = '#facc15';
-      ctx.beginPath();
-      ctx.arc(clampedX, clampedY, 4.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#090e18';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-
-    // Clamped Custom Waypoint Beacon on minimap edge
-    if (waypoint) {
-      const dx = (waypoint.x - playerX) * scale;
-      const dz = (waypoint.z - playerZ) * scale;
-      const cos = Math.cos(camYaw);
-      const sin = Math.sin(camYaw);
-      const rx = dx * cos - dz * sin;
-      const ry = dx * sin + dz * cos;
-      const clampedX = Math.max(8, Math.min(w - 8, cx + rx));
-      const clampedY = Math.max(8, Math.min(h - 8, cy + ry));
-      ctx.fillStyle = '#22d3ee';
-      ctx.beginPath();
-      ctx.arc(clampedX, clampedY, 4.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#090e18';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-
-    // North ("N") indicator rotating along radar border
-    const nRad = camYaw - Math.PI / 2;
-    const nx = cx + Math.cos(nRad) * (cx - 10);
-    const ny = cy + Math.sin(nRad) * (cy - 10);
-    ctx.fillStyle = 'rgba(11, 16, 27, 0.9)';
-    ctx.beginPath();
-    ctx.arc(nx, ny, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 9px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('N', nx, ny + 0.5);
-
-    // Center Player Heading Arrow (relative to camera rotation)
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(-playerYaw + Math.PI + camYaw);
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(0, -6);
-    ctx.lineTo(4.5, 5);
-    ctx.lineTo(-4.5, 5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }, [playerX, playerZ, playerYaw, camYaw, wanted, mission, waypoint, blips]);
-
-  const hpPct = Math.max(0, Math.min(100, (health / maxHealth) * 100));
-  const armorPct = Math.max(0, Math.min(100, (armor / maxArmor) * 100));
-  const thirdPct = Math.max(0, Math.min(100, inVehicle ? nitro : stamina));
-
-  return (
-    <div className="overflow-hidden rounded-xl border border-white/15 bg-[#0b101b]/88 p-2 shadow-2xl backdrop-blur-md">
-      <canvas ref={canvasRef} width={228} height={148} className="block max-w-full rounded-md" />
-
-      {/* Integrated GTA-style base vitals bars: Health (Green), Armor (Blue), Stamina/Nitro (Yellow) */}
-      <div className="mt-1.5 grid grid-cols-3 gap-1">
-        <div className="h-2 overflow-hidden rounded-xs bg-slate-800" title={`Salud: ${health}`}>
-          <div
-            className="h-full bg-emerald-500 transition-[width] duration-100"
-            style={{ width: `${hpPct}%` }}
-          />
-        </div>
-        <div className="h-2 overflow-hidden rounded-xs bg-slate-800" title={`Blindaje: ${armor}`}>
-          <div
-            className="h-full bg-sky-400 transition-[width] duration-100"
-            style={{ width: `${armorPct}%` }}
-          />
-        </div>
-        <div
-          className="h-2 overflow-hidden rounded-xs bg-slate-800"
-          title={inVehicle ? `Nitro: ${nitro}` : `Resistencia: ${stamina}`}
-        >
-          <div
-            className="h-full bg-amber-400 transition-[width] duration-100"
-            style={{ width: `${thirdPct}%` }}
-          />
-        </div>
-      </div>
-    </div>
-  );
+  const road=(pts:Array<[number,number]>,width:number)=>{
+   ctx.beginPath();pts.forEach(([x,z],i)=>{const q=p(x,z);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});
+   ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#242526';ctx.lineWidth=width+5;ctx.stroke();
+   ctx.strokeStyle='#c9cacc';ctx.lineWidth=width;ctx.stroke();
+  };
+  XR.forEach(x=>road([[x,-920],[x,-402],[x,-358],[x,400]],8));
+  ZR.forEach(z=>road([[-430,z],[430,z]],8));
+  road([[-410,-25],[-300,-18],[-190,-8],[-95,-20],[0,-62],[105,-120],[220,-170],[410,-178]],16);
+  road([[-410,245],[-280,245],[-150,250],[-40,230],[60,185],[160,130],[280,85],[420,95]],13);
+  road([[-365,-500],[-250,-460],[-145,-400],[-60,-310],[20,-220],[105,-140]],11);
+  road([[-30,390],[-25,230],[10,90],[55,-40],[130,-160],[200,-280],[265,-410]],10);
+  // Parks and waterfront.
+  [[65,0,52,48],[65,-530,58,52]].forEach(([x,z,bw,bh])=>{const q=p(x,z);ctx.fillStyle='#626b62';ctx.fillRect(q.x-bw*scale/2,q.y-bh*scale/2,bw*scale,bh*scale);});
+  const target=waypoint?{x:waypoint.x,z:waypoint.z,color:'#40c9ed'}:mission?{x:mission.targetX,z:mission.targetZ,color:'#f2d34c'}:null;
+  if(target){const sx=XR.reduce((a,b)=>Math.abs(b-playerX)<Math.abs(a-playerX)?b:a),sz=ZR.reduce((a,b)=>Math.abs(b-playerZ)<Math.abs(a-playerZ)?b:a),ex=XR.reduce((a,b)=>Math.abs(b-target.x)<Math.abs(a-target.x)?b:a),ez=ZR.reduce((a,b)=>Math.abs(b-target.z)<Math.abs(a-target.z)?b:a),pts=[[playerX,playerZ],[sx,playerZ],[sx,ez],[ex,ez],[target.x,target.z]] as Array<[number,number]>;ctx.beginPath();pts.forEach(([x,z],i)=>{const q=p(x,z);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});ctx.strokeStyle=target.color;ctx.lineWidth=3.5;ctx.lineJoin='round';ctx.stroke();}
+  for(const b of blips){if(b.kind==='mission'||b.kind==='waypoint')continue;const q=p(b.x,b.z);ctx.fillStyle=b.kind==='police'?(flash?'#4abef0':'#ed4b59'):b.kind==='enemy'?'#c74343':b.kind==='interior'?'#f2d15b':b.kind==='pickup'?'#75b96b':'#c5c6c7';ctx.beginPath();ctx.arc(q.x,q.y,b.kind==='police'?4:2.5,0,Math.PI*2);ctx.fill();}
+  const marker=(x:number,z:number,color:string,label:string)=>{const q=p(x,z);ctx.fillStyle=color;ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(q.x-10,q.y-10,20,20,4);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 14px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,q.x,q.y+1);};
+  if(mission)marker(mission.targetX,mission.targetZ,'#168ed0','A');if(waypoint)marker(waypoint.x,waypoint.z,'#159dbf','◆');
+  ctx.restore();
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-playerYaw+Math.PI+camYaw);ctx.fillStyle='#f5d45a';ctx.strokeStyle='#111';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(7,8);ctx.lineTo(0,5);ctx.lineTo(-7,8);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+  ctx.strokeStyle='#080808';ctx.lineWidth=7;ctx.strokeRect(2,2,w-4,h-4);
+ },[playerX,playerZ,playerYaw,camYaw,wanted,mission,waypoint,blips]);
+ const hp=Math.max(0,Math.min(100,health/maxHealth*100)),ap=Math.max(0,Math.min(100,armor/maxArmor*100)),sp=Math.max(0,Math.min(100,inVehicle?nitro:stamina));
+ return <div className="w-[min(420px,42vw)] min-w-[250px] overflow-hidden border-[5px] border-black bg-black p-1.5 shadow-[0_12px_34px_rgba(0,0,0,.55)]">
+  <canvas ref={canvasRef} width={420} height={224} className="block h-auto w-full"/>
+  <div className="mt-1.5 grid grid-cols-3 gap-1.5 px-0.5 pb-0.5">
+   <div className="h-2.5 bg-[#222]"><div className="h-full bg-[#438c4a]" style={{width:`${hp}%`}}/></div>
+   <div className="h-2.5 bg-[#222]"><div className="h-full bg-[#347da5]" style={{width:`${ap}%`}}/></div>
+   <div className="h-2.5 bg-[#222]"><div className="h-full bg-[#b18a2b]" style={{width:`${sp}%`}}/></div>
+  </div>
+  <div className="mt-1 flex justify-between px-0.5 text-[9px] font-semibold uppercase tracking-wider text-neutral-500"><span>Salud</span><span>Blindaje</span><span>{inVehicle?'Nitro':'Resistencia'}</span></div>
+ </div>;
 }
