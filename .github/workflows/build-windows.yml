@@ -15,9 +15,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install dependencies
@@ -25,7 +25,7 @@ jobs:
       - name: Build and package Windows app
         run: npm run package:win
       - name: Upload executable files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Nueva-Lima-City-Windows
           path: release/*.exe
