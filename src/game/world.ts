@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildHills, hillHeightAt } from './terrain';
 import type { ProceduralTextures } from './textures';
 import type {
   BuildingDef,
@@ -96,7 +97,7 @@ export const LIMA_BUILDINGS: BuildingDef[] = [
   { x: -195, z: -260, w: 60, d: 60, h: 90, color: 0x0f172a, neon: 0x38bdf8, style: 'modern' },
 
   // Zona 3b: Cerros y Laderas (Autoconstrucción progresiva de ladrillo y concreto)
-  { x: 432, z: -200, w: 22, d: 24, h: 16, color: 0x9a3412, neon: 0xf59e0b, style: 'cerro', baseY: 5 },
+  { x: 432, z: -228, w: 22, d: 24, h: 16, color: 0x9a3412, neon: 0xf59e0b, style: 'cerro', baseY: 5 },
   { x: 432, z: -120, w: 24, d: 26, h: 18, color: 0x9a3412, neon: 0x38bdf8, style: 'cerro', baseY: 5 },
   { x: 432, z: 20, w: 24, d: 24, h: 16, color: 0x9a3412, neon: 0xf59e0b, style: 'cerro', baseY: 5 },
   { x: 432, z: 150, w: 22, d: 26, h: 17, color: 0x9a3412, neon: 0xfacc15, style: 'cerro', baseY: 5 },
@@ -194,13 +195,10 @@ export interface SpeedBumpDef {
 }
 
 export const SPEED_BUMPS: SpeedBumpDef[] = [
-  { x: 0, z: -115, axis: 'z' },
-  { x: 0, z: 120, axis: 'z' },
   { x: 130, z: -10, axis: 'z' },
   { x: -130, z: 25, axis: 'z' },
   { x: 260, z: -120, axis: 'z' },
   { x: -335, z: 100, axis: 'z' },
-  { x: 0, z: -520, axis: 'z' },
   { x: -130, z: -655, axis: 'z' },
   { x: 130, z: -780, axis: 'z' },
 ];
@@ -247,6 +245,7 @@ export function groundHeightAt(x: number, z: number): number {
     }
     return -24;
   }
+  if (x > 490) return hillHeightAt(x, z);
   if (x > 405) {
     const t = THREE.MathUtils.clamp((x - 405) / 85, 0, 1);
     return t * 14;
@@ -282,6 +281,7 @@ export function groundHeightAt(x: number, z: number): number {
 
 export function getDistrictName(x: number, z: number): string {
   if (x < -386) return 'Océano Pacífico · Costa Verde';
+  if (x > 520) return 'Sierra de Lima · Carretera de los Cerros';
   if (x > 405) return 'Cerro San Cristóbal / Laderas · Lima Norte-Este';
   if (x < -295) return 'Circuito de Playas · Costa Verde';
   if (z >= -404 && z <= -356) {
@@ -442,7 +442,10 @@ export function buildLimaWorld(
     side: THREE.BackSide,
     fog: false,
   });
-  scene.add(new THREE.Mesh(skyGeo, skyMat));
+  const sky = new THREE.Mesh(skyGeo, skyMat);
+  sky.name = 'sky';
+  scene.add(sky);
+  buildHills(scene, textures.grass, groundHeightAt);
 
   const sunGeo = new THREE.PlaneGeometry(340, 340);
   const sunMat = new THREE.MeshBasicMaterial({
@@ -522,16 +525,16 @@ export function buildLimaWorld(
   });
 
   // 2b. Zona 4: Cerro Hillside Terraces & Climbable Concrete Stairs (x > 405, smoothed vertex normals)
-  const cerroHillGeo = new THREE.PlaneGeometry(110, 1380, 14, 68);
+  const cerroHillGeo = new THREE.PlaneGeometry(85, 1380, 14, 68);
   cerroHillGeo.rotateX(-Math.PI / 2);
   const cPos = cerroHillGeo.attributes.position;
   const cUv = cerroHillGeo.attributes.uv;
   for (let i = 0; i < cPos.count; i++) {
     const lx = cPos.getX(i); // -55..+55 -> world x = 405..515
     const lz = cPos.getZ(i);
-    const wx = 460 + lx;
+    const wx = 447.5 + lx;
     const t = THREE.MathUtils.clamp((wx - 405) / 85, 0, 1);
-    const ridge = Math.sin(lz * 0.018) * 1.15 * t + Math.cos(lz * 0.043 + wx * 0.08) * 0.45 * t;
+    const ridge = (Math.sin(lz * 0.018) * 1.15 + Math.cos(lz * 0.043 + wx * 0.08) * 0.45) * Math.sin(t * Math.PI) * 0.15;
     cPos.setY(i, t * 14 + ridge);
     cUv.setXY(i, wx / 18, lz / 18);
   }
@@ -546,7 +549,7 @@ export function buildLimaWorld(
       metalness: 0.02,
     })
   );
-  cerroHill.position.set(460, 0, -220);
+  cerroHill.position.set(447.5, 0, -220);
   cerroHill.receiveShadow = true;
   scene.add(cerroHill);
 
@@ -1204,7 +1207,7 @@ export function buildLimaWorld(
   brtBarrierSpans.forEach(([zStart, zEnd]) => {
     const len = zEnd - zStart;
     const cz = (zStart + zEnd) * 0.5;
-    [-5.2, 5.2].forEach((offsetX) => {
+    [-7.4, 7.4].forEach((offsetX) => {
       const bGeo = new THREE.BoxGeometry(0.45, 0.72, len);
       applyWorldBoxUVs(bGeo, 0.45, 0.72, len, 4, 1);
       const segBarrier = new THREE.Mesh(bGeo, concreteMat);

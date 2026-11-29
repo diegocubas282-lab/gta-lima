@@ -193,7 +193,7 @@ export function GameHUD({
   const reticleDotColor = hud.aimTargetEnemy ? 'bg-rose-500' : 'bg-white';
   const reticleTickColor = hud.aimTargetEnemy ? 'bg-rose-500' : 'bg-white/85';
   const showCrosshairTicks =
-    hud.isAiming || hud.crosshairSpread > 1.2 || hud.aimTargetEnemy;
+    hud.inVehicle || hud.isAiming || hud.crosshairSpread > 1.2 || hud.aimTargetEnemy;
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">

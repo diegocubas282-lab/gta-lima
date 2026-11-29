@@ -48,6 +48,8 @@ import {
   waterSurfaceAt,
   type WorldHandles,
 } from './world';
+import { HILLS_MAX_X } from './terrain';
+import { laneStart, nearestRoute, reverseRoute, steer, type Route } from './traffic';
 
 interface Projectile {
   mesh: THREE.Mesh;
@@ -158,6 +160,7 @@ export class NuevaLimaEngine {
   private pvz = 0;
   private pAngle = Math.PI;
   private grounded = true;
+  private routes = new Map<number, Route>();
   private walkCycle = 0;
   private dashTimer = 0;
   private dashCooldown = 0;
@@ -513,8 +516,13 @@ export class NuevaLimaEngine {
     const spawns: Array<[VehicleType, number, number, number]> = [
       ['sports', 45, 58, -Math.PI / 2],
       ['taxi', -22, 20, 0],
-      ['metropolitano', 0, -40, 0],
-      ['metropolitano', 0, 145, Math.PI],
+      ['metropolitano', -4.8, -40, 0],
+      ['metropolitano', 4.8, 145, Math.PI],
+      // Carretera de los cerros
+      ['sports', 636, -199, 0],
+      ['combi', 1050, -756, Math.PI / 2],
+      ['taxi', 1646, -200, 0],
+      ['delivery', 1150, 174, -Math.PI / 2],
       ['combi', -130, -80, Math.PI],
       ['delivery', 82, 55, Math.PI / 2],
       ['delivery', 195, -135, 0],
@@ -541,6 +549,15 @@ export class NuevaLimaEngine {
       const [sx, sz] = this.resolveBuildingCollision(x, y, z, 1.4);
       const v = createVehicleModel(this.nextEntityId++, type, sx, y, sz, angle, this.textures.contactShadow);
       v.aiMode = type === 'metropolitano' ? 'corridor' : type === 'combi' || type === 'mototaxi' || type === 'delivery' ? 'weave' : 'grid';
+      const route = nearestRoute(v.x, v.z, v.angle, type === 'metropolitano');
+      const lane = laneStart(route, v.x, v.z);
+      v.x = lane.x;
+      v.z = lane.z;
+      v.angle = Math.atan2(lane.fx, lane.fz);
+      v.y = groundHeightAt(v.x, v.z);
+      v.mesh.position.set(v.x, v.y, v.z);
+      v.mesh.rotation.y = v.angle;
+      this.routes.set(v.id, route);
       this.scene.add(v.mesh);
       this.vehicles.push(v);
     });
@@ -1545,6 +1562,14 @@ export class NuevaLimaEngine {
     this.weaponHudTimer = 3.8;
 
     if (this.activeVehicle && !spec.driveByAllowed) {
+      const usable = (['uzi', 'pistol'] as WeaponId[]).find((id) => {
+        const w = this.weapons.find((x) => x.id === id);
+        return w && w.ammoInMag + w.reserveAmmo > 0;
+      });
+      if (usable) {
+        this.selectWeapon(usable);
+        this.showBanner(`Desde el vehículo: ${WEAPONS_BY_ID[usable].shortName}`, 1.6);
+      }
       return;
     }
 
@@ -1583,9 +1608,10 @@ export class NuevaLimaEngine {
     const shoulderSign = this.shoulderSide === 'right' ? 1 : -1;
     const rightX = Math.cos(this.camYaw) * shoulderSign;
     const rightZ = -Math.sin(this.camYaw) * shoulderSign;
-    const spawnX = (this.activeVehicle ? this.activeVehicle.x : this.px) + forwardX * 0.65 + rightX * (this.activeVehicle ? 0 : 0.22);
-    const spawnY = (this.activeVehicle ? this.activeVehicle.y : this.py) + (this.activeVehicle ? 1.05 : this.inCover ? 0.96 : 1.38);
-    const spawnZ = (this.activeVehicle ? this.activeVehicle.z : this.pz) + forwardZ * 0.65 + rightZ * (this.activeVehicle ? 0 : 0.22);
+    const muzzle = this.activeVehicle ? this.activeVehicle.halfWidth + 0.5 : 0.65;
+    const spawnX = (this.activeVehicle ? this.activeVehicle.x : this.px) + forwardX * muzzle + rightX * (this.activeVehicle ? 0 : 0.22);
+    const spawnY = (this.activeVehicle ? this.activeVehicle.y : this.py) + (this.activeVehicle ? 1.7 : this.inCover ? 0.96 : 1.38);
+    const spawnZ = (this.activeVehicle ? this.activeVehicle.z : this.pz) + forwardZ * muzzle + rightZ * (this.activeVehicle ? 0 : 0.22);
 
     const baseDir = _vec3A.set(aimPoint.x - spawnX, aimPoint.y - spawnY, aimPoint.z - spawnZ).normalize();
     const baseYaw = Math.atan2(baseDir.x, baseDir.z);
@@ -1687,7 +1713,7 @@ export class NuevaLimaEngine {
     this.camera.getWorldDirection(camDir);
 
     let bestT = maxRange;
-    const minT = this.activeVehicle ? 3.2 : 1.6;
+    const minT = this.activeVehicle ? this.camDist + this.activeVehicle.halfWidth + 1 : 1.6;
 
     // 1. Ray vs Enemy 1.80 m human hitboxes
     for (const e of this.enemies) {
@@ -1909,7 +1935,7 @@ export class NuevaLimaEngine {
         else nz += dz > 0 ? oz : -oz;
       }
     }
-    return [THREE.MathUtils.clamp(nx, -640, 492), THREE.MathUtils.clamp(nz, -890, 430)];
+    return [THREE.MathUtils.clamp(nx, -640, HILLS_MAX_X - 12), THREE.MathUtils.clamp(nz, -890, 430)];
   }
 
   private hasLineOfSight(ax: number, az: number, bx: number, bz: number): boolean {
@@ -2467,7 +2493,7 @@ export class NuevaLimaEngine {
     const camPos = this.camera.position;
     const camDir = _vec3A;
     this.camera.getWorldDirection(camDir);
-    const minT = this.activeVehicle ? 3.2 : 1.6;
+    const minT = this.activeVehicle ? this.camDist + this.activeVehicle.halfWidth + 1 : 1.6;
     const maxT = WEAPONS_BY_ID[this.currentWeaponId].range;
     let foundHostile = false;
     let targetLabel: string | null = null;
@@ -2841,9 +2867,11 @@ export class NuevaLimaEngine {
     }
 
     const floorY = groundHeightAt(v.x, v.z);
+    // Pegado al suelo al bajar pendientes
+    const hugging = v.vy <= 0 && v.y - floorY < 0.5;
     v.vy -= 24 * dt;
     v.y += v.vy * dt;
-    if (v.y <= floorY) {
+    if (v.y <= floorY || hugging) {
       v.y = floorY;
       v.vy = 0;
     }
@@ -2870,7 +2898,7 @@ export class NuevaLimaEngine {
     for (const sb of SPEED_BUMPS) {
       if (Math.abs(v.x - sb.x) < 12 && Math.abs(v.z - sb.z) < 1.2 && Math.abs(v.speed) > 9) {
         v.pitchVisual = -0.12;
-        v.vy = Math.max(v.vy, Math.min(5, Math.abs(v.speed) * 0.12));
+        v.vy = Math.max(v.vy, Math.min(2, Math.abs(v.speed) * 0.08));
       }
     }
 
@@ -2885,7 +2913,7 @@ export class NuevaLimaEngine {
 
     v.mesh.position.set(v.x, v.y, v.z);
     v.mesh.rotation.y = v.angle;
-    v.chassisGroup.rotation.x = v.pitchVisual;
+    v.chassisGroup.rotation.x = v.pitchVisual + this.slopePitch(v);
     v.chassisGroup.rotation.z = v.rollVisual;
     v.frontWheelPivots.forEach((p) => (p.rotation.y = v.steerVisual));
     v.wheels.forEach((w) => (w.rotation.x += v.speed * dt * 1.6));
@@ -2898,6 +2926,13 @@ export class NuevaLimaEngine {
     if (this.edgeTurnDir !== 0 && document.pointerLockElement !== this.renderer.domElement) {
       this.camYaw += this.edgeTurnDir * dt * 2.1;
     }
+  }
+
+  private slopePitch(v: VehicleEntity): number {
+    const dx = Math.sin(v.angle) * v.halfLength;
+    const dz = Math.cos(v.angle) * v.halfLength;
+    const rise = groundHeightAt(v.x + dx, v.z + dz) - groundHeightAt(v.x - dx, v.z - dz);
+    return -THREE.MathUtils.clamp(Math.atan2(rise, v.halfLength * 2), -0.35, 0.35);
   }
 
   private updateTrafficAI(dt: number, elapsed: number) {
@@ -2939,57 +2974,42 @@ export class NuevaLimaEngine {
       } else {
         if (v.sirenLight) v.sirenLight.intensity = 0;
 
-        // Roadwork Detour Check (vehicles slow and steer cleanly around roadwork barriers)
-        let nearRoadwork = false;
-        for (const rw of ROADWORK_ZONES) {
-          const dRw = Math.hypot(rw.x - v.x, rw.z - v.z);
-          if (dRw < rw.radius + 14) {
-            nearRoadwork = true;
-            const awayAng = Math.atan2(v.x - rw.x, v.z - rw.z);
-            v.aiTargetAngle = awayAng + 0.5;
-            break;
-          }
+        const isBus = v.type === 'metropolitano';
+        let route = this.routes.get(v.id);
+        if (!route) {
+          route = nearestRoute(v.x, v.z, v.angle, isBus);
+          this.routes.set(v.id, route);
         }
+        let guide = steer(route, v.x, v.z);
+        if (guide.lost) {
+          Object.assign(route, nearestRoute(v.x, v.z, v.angle, isBus));
+          guide = steer(route, v.x, v.z);
+        }
+        v.aiTargetAngle = guide.heading;
 
-        if (v.type === 'metropolitano') {
-          const nearStation = Math.abs(v.z + 125) < 7 || Math.abs(v.z - 115) < 7;
-          if (v.z > 240) v.aiTargetAngle = Math.PI;
-          else if (v.z < -240) v.aiTargetAngle = 0;
-          const targetZDir = Math.abs(v.aiTargetAngle) < Math.PI / 2 ? 1 : -1;
-          v.aiTargetAngle = targetZDir > 0 ? 0 : Math.PI;
-          v.x = THREE.MathUtils.damp(v.x, 0, 4, dt);
-          const brtCruise = nearStation ? 5 : 18;
-          v.speed = THREE.MathUtils.damp(v.speed, brtCruise, 3.5, dt);
-        } else {
-          v.aiTimer -= dt;
-          if (v.aiTimer <= 0) {
-            v.aiTimer =
-              v.type === 'combi' || v.type === 'mototaxi' || v.type === 'delivery'
-                ? 1.2 + Math.random() * 1.4
-                : 2.6 + Math.random() * 2.8;
-            const turnChoice = Math.random();
-            if ((v.type === 'combi' || v.type === 'mototaxi' || v.type === 'delivery') && turnChoice < 0.42) {
-              v.aiTargetAngle = v.angle + (Math.random() > 0.5 ? 0.32 : -0.32);
-            } else if (turnChoice < 0.28) {
-              v.aiTargetAngle = v.angle + (Math.random() > 0.5 ? Math.PI / 2 : -Math.PI / 2);
-            }
-          }
-          const baseCruise =
-            v.type === 'delivery' || v.type === 'moto'
-              ? 20
-              : v.type === 'combi'
-              ? 16
-              : v.type === 'mototaxi'
-              ? 13
-              : 15;
-          const desiredSpeed = nearRoadwork ? 8 : baseCruise * congestionMult;
-          v.speed = THREE.MathUtils.damp(v.speed, desiredSpeed, 3, dt);
-        }
+        const cruise = isBus
+          ? Math.abs(v.z + 125) < 7 || Math.abs(v.z - 115) < 7 ? 5 : 17
+          : (v.type === 'delivery' || v.type === 'moto' ? 18 : v.type === 'mototaxi' ? 12 : 15) * congestionMult;
+        let desiredSpeed = guide.turning ? Math.min(cruise, 7) : cruise;
+
+        // Frenar si hay otro vehículo delante en el mismo carril
+        const fx = Math.sin(v.angle);
+        const fz = Math.cos(v.angle);
+        const blocked = this.vehicles.some((o) => {
+          if (o === v) return false;
+          const ahead = (o.x - v.x) * fx + (o.z - v.z) * fz;
+          const side = Math.abs((o.x - v.x) * fz - (o.z - v.z) * fx);
+          return ahead > 0 && ahead < v.halfLength + o.halfLength + 5 && side < v.halfWidth + o.halfWidth;
+        });
+        // Tras esperar demasiado, avanza despacio para no formar un nudo
+        route.waiting = blocked ? route.waiting + dt : 0;
+        if (blocked) desiredSpeed = route.waiting > 4 ? 3 : 0;
+        v.speed = THREE.MathUtils.damp(v.speed, desiredSpeed, 3.5, dt);
 
         let diff = v.aiTargetAngle - v.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        v.angle += THREE.MathUtils.clamp(diff, -1, 1) * 1.8 * dt;
+        v.angle += THREE.MathUtils.clamp(diff * 2.5, -3, 3) * dt;
       }
 
       v.vx = Math.sin(v.angle) * v.speed;
@@ -2998,18 +3018,25 @@ export class NuevaLimaEngine {
       const nextZ = v.z + v.vz * dt;
       const [rx, rz] = this.resolveBuildingCollision(nextX, v.y, nextZ, v.halfWidth + 0.35);
       const aheadWater = waterSurfaceAt(rx, rz);
-      if (Math.hypot(rx - nextX, rz - nextZ) > 0.25 || (aheadWater !== null && groundHeightAt(rx, rz) < aheadWater - 1.2)) {
-        v.aiTargetAngle += Math.PI * 0.75;
-        v.speed *= 0.4;
-      } else {
+      const inWater = aheadWater !== null && groundHeightAt(rx, rz) < aheadWater - 1.2;
+      const pushed = Math.hypot(rx - nextX, rz - nextZ) > 0.05;
+      if (!inWater) {
         v.x = rx;
         v.z = rz;
+      }
+      const route = this.routes.get(v.id);
+      if (route) {
+        route.stuck = pushed || inWater ? route.stuck + dt : Math.max(0, route.stuck - dt);
+        if (route.stuck > 2.5) {
+          reverseRoute(route);
+          route.stuck = 0;
+        }
       }
       v.y = groundHeightAt(v.x, v.z);
       v.pitchVisual = THREE.MathUtils.damp(v.pitchVisual, 0, 8, dt);
       v.mesh.position.set(v.x, v.y, v.z);
       v.mesh.rotation.y = v.angle;
-      v.chassisGroup.rotation.x = v.pitchVisual;
+      v.chassisGroup.rotation.x = v.pitchVisual + this.slopePitch(v);
       v.wheels.forEach((w) => (w.rotation.x += v.speed * dt * 1.6));
     }
   }
@@ -3154,7 +3181,7 @@ export class NuevaLimaEngine {
       if (activeCops < targetUnits && this.policeSpawnTimer <= 0) {
         this.policeSpawnTimer = 3.2;
         const ang = Math.random() * Math.PI * 2;
-        const sx = THREE.MathUtils.clamp(this.px + Math.cos(ang) * 65, -360, 470);
+        const sx = THREE.MathUtils.clamp(this.px + Math.cos(ang) * 65, -360, HILLS_MAX_X - 30);
         const sz = THREE.MathUtils.clamp(this.pz + Math.sin(ang) * 65, -380, 380);
         const kind = this.wanted >= 4 ? 'suat' : 'police';
         this.spawnEnemy(kind, sx, sz);
@@ -3612,6 +3639,7 @@ export class NuevaLimaEngine {
   }
 
   private updateCamera(dt: number) {
+    this.scene.getObjectByName('sky')?.position.set(this.camera.position.x, 0, this.camera.position.z);
     const activeSpec = WEAPONS_BY_ID[this.currentWeaponId];
     let targetFov = 68;
     if (this.activeVehicle) {
@@ -3629,7 +3657,10 @@ export class NuevaLimaEngine {
     }
 
     // Metric focus height: 1.48m standing eye/shoulder, 0.96m crouch cover, 1.15m driving, 1.02m swimming
-    const focusY = this.py + (this.activeVehicle ? 1.15 : this.isSwimming ? 1.02 : this.inCover ? 0.96 : 1.48);
+    const tall = this.activeVehicle?.type === 'metropolitano' || this.activeVehicle?.type === 'combi';
+    // La mira debe pasar por encima del propio vehículo
+    const driveFocus = tall ? 4.2 : 2.5;
+    const focusY = this.py + (this.activeVehicle ? driveFocus : this.isSwimming ? 1.02 : this.inCover ? 0.96 : 1.48);
     const insideFactor = this.insideInteriorId ? 0.65 : 1.0;
     const dist = this.isAiming && !this.activeVehicle ? 2.35 : this.camDist * insideFactor;
 

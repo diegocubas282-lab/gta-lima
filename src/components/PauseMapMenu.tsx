@@ -23,6 +23,7 @@ import type {
   WeatherMode,
 } from '../game/types';
 import { WEAPONS_BY_ID } from '../game/weapons';
+import { HILL_LINKS, HILL_LOOP } from '../game/terrain';
 import { ROADWORK_ZONES, getDistrictName } from '../game/world';
 
 interface PauseMapMenuProps {
@@ -40,7 +41,7 @@ interface PauseMapMenuProps {
 }
 
 const WORLD_MIN_X = -460;
-const WORLD_MAX_X = 520;
+const WORLD_MAX_X = 1920;
 const WORLD_MIN_Z = -910;
 const WORLD_MAX_Z = 420;
 const X_ROADS = [-335, -265, -130, 0, 130, 260, 390];
@@ -188,6 +189,19 @@ export function PauseMapMenu({
     const smpTL = toPx(24, -571);
     const smpBR = toPx(106, -489);
     ctx.fillRect(smpTL.x, smpTL.y, smpBR.x - smpTL.x, smpBR.y - smpTL.y);
+
+    // Carreteras de los cerros
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)';
+    ctx.lineWidth = Math.max(2, 3.5 * zoom);
+    [[...HILL_LOOP, HILL_LOOP[0]], ...HILL_LINKS.map((l) => [...l.points, HILL_LOOP[l.loopIndex]])].forEach((line) => {
+      ctx.beginPath();
+      line.forEach(([x, z], i) => {
+        const p = toPx(x, z);
+        if (i) ctx.lineTo(p.x, p.y);
+        else ctx.moveTo(p.x, p.y);
+      });
+      ctx.stroke();
+    });
 
     // Street Grid
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.34)';

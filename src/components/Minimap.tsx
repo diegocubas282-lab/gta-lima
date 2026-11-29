@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { MapWaypoint, MinimapBlip, MissionState } from '../game/types';
+import { HILL_LINKS, HILL_LOOP } from '../game/terrain';
 import { ROADWORK_ZONES } from '../game/world';
 
 interface MinimapProps {
@@ -125,6 +126,19 @@ export function Minimap({
       ctx.beginPath();
       ctx.moveTo(oceanX + 8, ly);
       ctx.lineTo(cerroX, ly);
+      ctx.stroke();
+    });
+
+    // Carreteras de los cerros
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)';
+    ctx.lineWidth = 3;
+    [[...HILL_LOOP, HILL_LOOP[0]], ...HILL_LINKS.map((l) => [...l.points, HILL_LOOP[l.loopIndex]])].forEach((line) => {
+      ctx.beginPath();
+      line.forEach(([x, z], i) => {
+        const p = toLocal(x, z);
+        if (i) ctx.lineTo(p.x, p.y);
+        else ctx.moveTo(p.x, p.y);
+      });
       ctx.stroke();
     });
 
