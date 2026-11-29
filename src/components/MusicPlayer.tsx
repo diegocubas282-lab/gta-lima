@@ -11,7 +11,7 @@ interface Track {
 
 export function MusicPlayer() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const autoplayRef = useRef(false);
+  const autoplayRef = useRef(false);\n  const tracksForCleanupRef = useRef<Track[]>([]);
   const [playlist, setPlaylist] = useState<Track[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -144,7 +144,7 @@ export function MusicPlayer() {
   };
 
   return (
-    <section className="pointer-events-auto fixed left-1/2 top-[3.5rem] z-35 w-[min(390px,calc(100vw-1rem))] -translate-x-1/2 rounded-2xl border border-white/15 bg-[#101827]/90 p-2.5 text-slate-100 shadow-[0_18px_50px_rgba(0,0,0,0.38)] backdrop-blur-xl">
+    <section className="pointer-events-auto fixed left-1/2 top-[3.5rem] z-35 w-[min(320px,calc(100vw-1rem))] -translate-x-1/2 rounded-2xl border border-white/15 bg-[#101827]/90 p-2.5 text-slate-100 shadow-[0_18px_50px_rgba(0,0,0,0.38)] backdrop-blur-xl">
       <div className="flex min-w-0 items-center gap-2">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
           <Music2 size={18} />
