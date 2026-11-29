@@ -610,6 +610,19 @@ export class NuevaLimaEngine {
       ['mototaxi', 0, -325, Math.PI / 2],
       ['sports', 130, 195, 0],
       ['taxi', 260, 195, Math.PI / 2],
+      // Sierra viva: taxis, combis, motos y camionetas recorren todo el circuito de montaña.
+      ['taxi', 780, -440, Math.PI / 2],
+      ['combi', 1050, -760, 0],
+      ['pickup', 1450, -800, Math.PI / 2],
+      ['mototaxi', 1780, -560, 0],
+      ['taxi', 1650, -200, Math.PI],
+      ['combi', 1820, 150, Math.PI / 2],
+      ['delivery', 1500, 360, Math.PI],
+      ['mototaxi', 1150, 170, -Math.PI / 2],
+      ['taxi', 880, 360, Math.PI],
+      ['combi', 660, 195, Math.PI / 2],
+      ['sports', 770, 0, 0],
+      ['pickup', 990, -390, Math.PI / 2],
     ];
     spawns.forEach(([type, x, z, angle]) => {
       const y = groundHeightAt(x, z);
@@ -681,6 +694,15 @@ export class NuevaLimaEngine {
       ['citizen', -265, -780],
       ['citizen', 345, 220],
       ['merchant', 305, 120],
+      // Vecinos y visitantes en las plazas de los tres pueblos serranos.
+      ['citizen', 972, -390], ['citizen', 1008, -390], ['citizen', 990, -371],
+      ['merchant', 990, -414], ['citizen', 965, -410], ['citizen', 1018, -414],
+      ['citizen', 1422, -200], ['citizen', 1458, -200], ['citizen', 1440, -181],
+      ['merchant', 1440, -224], ['citizen', 1415, -220], ['citizen', 1468, -224],
+      ['citizen', 1182, -40], ['citizen', 1218, -40], ['citizen', 1200, -21],
+      ['merchant', 1200, -64], ['citizen', 1175, -60], ['citizen', 1228, -64],
+      ['citizen', 955, -350], ['citizen', 1025, -350], ['citizen', 1398, -165],
+      ['citizen', 1480, -240], ['citizen', 1160, -5], ['citizen', 1240, -80],
     ];
     citizens.forEach(([role, cx, cz]) => this.spawnEnemy(role, cx, cz));
   }
