@@ -49,6 +49,8 @@ import {
   type WorldHandles,
 } from './world';
 import { HILLS_MAX_X } from './terrain';
+import { mergeStaticMeshes } from './optimize';
+import { createAirliner, PROLOGUE_DURATION } from './cinematic';
 import { laneStart, nearestRoute, reverseRoute, steer, type Route } from './traffic';
 
 interface Projectile {
@@ -160,6 +162,10 @@ export class NuevaLimaEngine {
   private pvz = 0;
   private pAngle = Math.PI;
   private grounded = true;
+  private sunOffset = new THREE.Vector3(-280, 340, 180);
+  private airliner: THREE.Group | null = null;
+  private frameAvg = 1 / 60;
+  private qualityTimer = 0;
   private routes = new Map<number, Route>();
   private walkCycle = 0;
   private dashTimer = 0;
@@ -302,7 +308,7 @@ export class NuevaLimaEngine {
     pmrem.dispose();
 
     this.textures = createProceduralTextures(
-      Math.min(this.renderer.capabilities.getMaxAnisotropy(), 4)
+      Math.min(this.renderer.capabilities.getMaxAnisotropy(), 8)
     );
 
     // 3-Point Outdoor Lighting
@@ -312,20 +318,21 @@ export class NuevaLimaEngine {
     this.dirLight = new THREE.DirectionalLight(0xe2e8f0, 1.15);
     this.dirLight.position.set(-280, 340, 180);
     this.dirLight.castShadow = !this.isSoftwareGl;
-    this.dirLight.shadow.mapSize.width = 1024;
-    this.dirLight.shadow.mapSize.height = 1024;
-    this.dirLight.shadow.camera.near = 50;
-    this.dirLight.shadow.camera.far = 1100;
-    const d = 440;
+    this.dirLight.shadow.mapSize.set(2048, 2048);
+    this.dirLight.shadow.camera.near = 20;
+    this.dirLight.shadow.camera.far = 800;
+    const d = 100;
     this.dirLight.shadow.camera.left = -d;
     this.dirLight.shadow.camera.right = d;
     this.dirLight.shadow.camera.top = d;
     this.dirLight.shadow.camera.bottom = -d;
+    this.scene.add(this.dirLight.target);
     this.dirLight.shadow.bias = -0.0005;
     this.dirLight.shadow.normalBias = 0.02;
     this.scene.add(this.dirLight);
 
     this.world = buildLimaWorld(this.scene, this.textures, this.isSoftwareGl);
+    mergeStaticMeshes(this.scene, this.world);
 
     // Player Rig + Weapon Models
     this.playerRig = createPlayerModel(this.textures.contactShadow);
@@ -450,7 +457,7 @@ export class NuevaLimaEngine {
     const sunX = -Math.cos(sunAngle) * 760;
     const sunY = Math.max(-120, sunElev * 420);
     const sunZ = -180;
-    this.dirLight.position.set(sunX, Math.max(85, sunY), sunZ);
+    this.sunOffset.set(sunX, Math.max(85, sunY), sunZ).setLength(400);
     this.world.sunMesh.position.set(sunX * 1.15, sunY * 1.1 + 40, sunZ);
     this.world.sunMesh.lookAt(0, 0, 0);
 
@@ -743,16 +750,17 @@ export class NuevaLimaEngine {
     this.cinematicActive = true;
     this.cinematicElapsed = 0;
     this.cinematicBlend = 0;
-    this.cinematicCaption = 'Costa Verde y Acantilados · Lima Metropolitana 2026';
+    this.cinematicCaption = 'Después de escapar a España, Diego vuelve a su país.';
     this.pushHUD(true);
   }
 
   public skipCinematic() {
     if (!this.cinematicActive) return;
     this.cinematicActive = false;
+    this.endPrologue();
     this.cinematicBlend = 1.0;
     this.cinematicCaption = '';
-    this.showBanner('Bienvenido a Nueva Lima · Costa Verde City', 3.0);
+    this.showBanner('Bienvenido de vuelta, Diego', 3.0);
     this.pushHUD(true);
   }
 
@@ -776,6 +784,7 @@ export class NuevaLimaEngine {
     this.freeCamera = false;
     this.pauseMenuOpen = false;
     this.cinematicActive = false;
+    this.endPrologue();
     this.activeVehicle = null;
     this.playerRig.group.visible = true;
     this.playerRig.bodyPivot.rotation.set(0, 0, 0);
@@ -2149,6 +2158,9 @@ export class NuevaLimaEngine {
     }
     this.updateParticles(dt);
 
+    this.followSun();
+    this.cullDistant();
+    this.adaptQuality(dt);
     this.renderer.render(this.scene, this.camera);
     this.pushHUD(false);
 
@@ -2158,6 +2170,42 @@ export class NuevaLimaEngine {
       this.frameId = requestAnimationFrame(this.loop);
     }
   };
+
+  /** Vehículos y personas lejanos no se dibujan: la neblina ya casi los oculta. */
+  private cullDistant() {
+    const { x, z } = this.camera.position;
+    for (const list of [this.vehicles, this.enemies]) {
+      for (const o of list) o.mesh.visible = Math.abs(o.x - x) < 240 && Math.abs(o.z - z) < 240;
+    }
+  }
+
+  private followSun() {
+    // Redondeado para que las sombras no tiemblen al moverse
+    const focus = this.started && !this.cinematicActive && !this.freeCamera
+      ? _vec3A.set(this.px, this.py, this.pz)
+      : _vec3A.copy(this.camera.position).setY(0);
+    focus.set(Math.round(focus.x / 4) * 4, Math.round(focus.y / 4) * 4, Math.round(focus.z / 4) * 4);
+    this.dirLight.target.position.copy(focus);
+    this.dirLight.position.copy(focus).add(this.sunOffset);
+  }
+
+  /** Baja la resolución si el equipo no da abasto y la recupera cuando puede. */
+  private adaptQuality(dt: number) {
+    if (this.isSoftwareGl || dt <= 0) return;
+    this.frameAvg += (dt - this.frameAvg) * 0.05;
+    this.qualityTimer += dt;
+    if (this.qualityTimer < 3) return;
+    this.qualityTimer = 0;
+    const max = Math.min(window.devicePixelRatio || 1, 1.5);
+    const current = this.renderer.getPixelRatio();
+    let next = current;
+    if (this.frameAvg > 1 / 45) next = Math.max(Math.min(0.75, max), current - 0.15);
+    else if (this.frameAvg < 1 / 57) next = Math.min(max, current + 0.1);
+    if (next !== current) {
+      this.renderer.setPixelRatio(next);
+      this.onResize();
+    }
+  }
 
   private afterDraw(cb: () => void) {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
@@ -2281,45 +2329,79 @@ export class NuevaLimaEngine {
   private updateOpeningCinematic(dt: number) {
     this.cinematicElapsed += dt;
     const t = this.cinematicElapsed;
+    const lerp = THREE.MathUtils.lerp;
+    const part = (from: number, to: number) => THREE.MathUtils.clamp((t - from) / (to - from), 0, 1);
+    const cam = this.camera.position;
+    if (!this.airliner) {
+      this.airliner = createAirliner();
+      this.scene.add(this.airliner);
+    }
+    const plane = this.airliner;
+    const rig = this.playerRig.group;
 
-    if (t < 3.2) {
-      const a = THREE.MathUtils.clamp(t / 3.2, 0, 1);
-      this.cinematicCaption = 'Costa Verde y Acantilados · Lima Metropolitana 2026';
-      this.camera.position.set(
-        THREE.MathUtils.lerp(-382, -310, a),
-        THREE.MathUtils.lerp(44, 24, a),
-        THREE.MathUtils.lerp(135, -35, a)
-      );
-      this.camera.lookAt(-210, 4, -35);
-    } else if (t < 6.4) {
-      const a = THREE.MathUtils.clamp((t - 3.2) / 3.2, 0, 1);
-      this.cinematicCaption = 'Vía Expresa, Metropolitano y Metro L1/L2 · Tráfico Mixto';
-      this.camera.position.set(
-        THREE.MathUtils.lerp(16, 22, a),
-        THREE.MathUtils.lerp(19, 13, a),
-        THREE.MathUtils.lerp(-185, -15, a)
-      );
-      this.camera.lookAt(0, 3.2, -95);
-    } else if (t < 9.5) {
-      const a = THREE.MathUtils.clamp((t - 6.4) / 3.1, 0, 1);
+    if (t < 5) {
+      // Vuelo sobre el Pacífico
+      const a = part(0, 5);
+      this.cinematicCaption = 'Después de escapar a España, Diego vuelve a su país.';
+      plane.position.set(lerp(-640, -520, a), 85, lerp(80, -140, a));
+      plane.rotation.set(0.02, 2.65, Math.sin(t) * 0.04);
+      cam.set(plane.position.x - 38, 94, plane.position.z + 22);
+      this.camera.lookAt(plane.position.x + 8, 82, plane.position.z - 6);
+    } else if (t < 10) {
+      // Aterrizaje en el aeropuerto
+      const a = part(5, 10);
+      this.cinematicCaption = 'Vuelo Madrid – Lima · Aeropuerto Jorge Chávez';
+      const touch = THREE.MathUtils.smoothstep(a, 0, 0.65);
+      plane.position.set(-240, lerp(34, 3, touch), lerp(-930, -765, a));
+      plane.rotation.set(lerp(-0.07, 0, touch), 0, 0);
+      cam.set(-295, 14, -775);
+      this.camera.lookAt(plane.position.x, plane.position.y, plane.position.z);
+    } else if (t < 15) {
+      // Diego sale del terminal
+      const a = part(10, 15);
+      this.cinematicCaption = 'Diego: «Pensé que nunca volvería a ver Lima».';
+      plane.position.set(-240, 3, -765);
+      const z = lerp(-757, -747, a);
+      rig.visible = true;
+      rig.position.set(-195, groundHeightAt(-195, z), z);
+      rig.rotation.y = 0;
+      this.playerRig.bodyPivot.position.y = Math.abs(Math.sin(t * 6)) * 0.05;
+      cam.set(lerp(-192.5, -193.5, a), 1.9, z + lerp(5.5, 3.2, a));
+      this.camera.lookAt(-195, 1.35, z);
+    } else if (t < PROLOGUE_DURATION - 3) {
+      const a = part(15, 18);
+      this.cinematicCaption = 'Diego: «Esta vez no voy a huir. Vengo a recuperar lo mío».';
+      rig.position.set(this.px, this.py, this.pz);
+      cam.set(lerp(16, 22, a), lerp(26, 15, a), lerp(-185, -40, a));
+      this.camera.lookAt(0, 3.2, -60);
+    } else if (t < PROLOGUE_DURATION) {
+      const a = part(PROLOGUE_DURATION - 3, PROLOGUE_DURATION);
       const ease = a * a * (3 - 2 * a);
-      this.cinematicCaption = 'Parque Kennedy, Miraflores · Toma el control en las calles';
-      const endX = this.px + Math.sin(this.camYaw) * this.camDist;
-      const endY = this.py + 1.48 + Math.sin(this.camPitch) * this.camDist;
-      const endZ = this.pz + Math.cos(this.camYaw) * this.camDist;
-      this.camera.position.set(
-        THREE.MathUtils.lerp(96, endX, ease),
-        THREE.MathUtils.lerp(18, endY, ease),
-        THREE.MathUtils.lerp(88, endZ, ease)
+      this.cinematicCaption = 'Parque Kennedy, Miraflores · Diego está de regreso';
+      rig.position.set(this.px, this.py, this.pz);
+      rig.rotation.y = this.pAngle;
+      cam.set(
+        lerp(96, this.px + Math.sin(this.camYaw) * this.camDist, ease),
+        lerp(18, this.py + 1.48 + Math.sin(this.camPitch) * this.camDist, ease),
+        lerp(88, this.pz + Math.cos(this.camYaw) * this.camDist, ease)
       );
-      this.camera.lookAt(
-        THREE.MathUtils.lerp(65, this.px, ease),
-        THREE.MathUtils.lerp(4, this.py + 1.48, ease),
-        THREE.MathUtils.lerp(0, this.pz, ease)
-      );
+      this.camera.lookAt(lerp(65, this.px, ease), lerp(4, this.py + 1.48, ease), lerp(0, this.pz, ease));
     } else {
       this.skipCinematic();
     }
+    this.scene.getObjectByName('sky')?.position.set(cam.x, 0, cam.z);
+    this.pushHUD(false);
+  }
+
+  private endPrologue() {
+    if (this.airliner) {
+      this.scene.remove(this.airliner);
+      this.airliner = null;
+    }
+    this.playerRig.group.visible = true;
+    this.playerRig.group.position.set(this.px, this.py, this.pz);
+    this.playerRig.group.rotation.y = this.pAngle;
+    this.playerRig.bodyPivot.position.y = 0;
   }
 
   private updateGame(dt: number, elapsed: number) {

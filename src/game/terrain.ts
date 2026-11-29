@@ -105,6 +105,12 @@ for (let r = 0; r < rows; r++) {
   }
 }
 
+export function roadDistanceAt(x: number, z: number): number {
+  const c = THREE.MathUtils.clamp(Math.round((x - HILLS_MIN_X) / CELL), 0, cols - 1);
+  const r = THREE.MathUtils.clamp(Math.round((z - HILLS_MIN_Z) / CELL), 0, rows - 1);
+  return roadDist[r * cols + c];
+}
+
 export function hillHeightAt(x: number, z: number): number {
   const fx = THREE.MathUtils.clamp((x - HILLS_MIN_X) / CELL, 0, cols - 1.001);
   const fz = THREE.MathUtils.clamp((z - HILLS_MIN_Z) / CELL, 0, rows - 1.001);
@@ -186,7 +192,7 @@ export function buildHills(
   // Árboles para dar escala y referencia a las distancias
   const COUNT = 900;
   const trees = new THREE.InstancedMesh(
-    new THREE.ConeGeometry(2.2, 7, 7),
+    new THREE.ConeGeometry(2.2, 7, 9, 3),
     new THREE.MeshStandardMaterial({ color: 0x3f6b3a, roughness: 0.9 }),
     COUNT
   );
@@ -202,5 +208,8 @@ export function buildHills(
     trees.setMatrixAt(placed++, m);
   }
   trees.count = placed;
+  const tint = new THREE.Color();
+  for (let i = 0; i < placed; i++) trees.setColorAt(i, tint.setHSL(0.24 + (i % 7) * 0.018, 0.35, 0.55 + (i % 5) * 0.08));
+  trees.computeBoundingSphere();
   scene.add(trees);
 }

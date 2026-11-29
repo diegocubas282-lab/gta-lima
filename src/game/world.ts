@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildSierra, SIERRA_VILLAGES } from './sierra';
 import { buildHills, hillHeightAt } from './terrain';
 import type { ProceduralTextures } from './textures';
 import type {
@@ -281,6 +282,8 @@ export function groundHeightAt(x: number, z: number): number {
 
 export function getDistrictName(x: number, z: number): string {
   if (x < -386) return 'Océano Pacífico · Costa Verde';
+  const village = SIERRA_VILLAGES.find((v) => Math.hypot(v.x - x, v.z - z) < 60);
+  if (village) return village.name;
   if (x > 520) return 'Sierra de Lima · Carretera de los Cerros';
   if (x > 405) return 'Cerro San Cristóbal / Laderas · Lima Norte-Este';
   if (x < -295) return 'Circuito de Playas · Costa Verde';
@@ -446,6 +449,7 @@ export function buildLimaWorld(
   sky.name = 'sky';
   scene.add(sky);
   buildHills(scene, textures.grass, groundHeightAt);
+  buildSierra(scene, addCollider);
 
   const sunGeo = new THREE.PlaneGeometry(340, 340);
   const sunMat = new THREE.MeshBasicMaterial({
