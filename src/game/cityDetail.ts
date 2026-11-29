@@ -244,3 +244,59 @@ export function buildStreetInfrastructure(scene: THREE.Scene): void {
     scene.add(cable);
   }
 }
+
+
+/** Equipamiento de azoteas: tanques de agua y unidades de ventilación. */
+export function buildRooftopDetail(scene: THREE.Scene): void {
+  const tanks: THREE.Matrix4[] = [];
+  const tankBases: THREE.Matrix4[] = [];
+  const acUnits: THREE.Matrix4[] = [];
+  const dummy = new THREE.Object3D();
+  const tankGeometry = new THREE.CylinderGeometry(1.05, 1.05, 2.35, 12);
+  const baseGeometry = new THREE.CylinderGeometry(1.12, 1.12, 0.16, 12);
+  const acGeometry = new THREE.BoxGeometry(2.4, 1.25, 1.8);
+  const tankMaterial = new THREE.MeshStandardMaterial({ color: 0xd8e0e4, roughness: 0.38, metalness: 0.24 });
+  const baseMaterial = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.76, metalness: 0.52 });
+  const acMaterial = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.64, metalness: 0.48 });
+
+  LIMA_BUILDINGS.forEach((building, index) => {
+    const roofY = (building.baseY ?? 0) + building.h;
+    if (building.style === 'smp' || building.style === 'cerro' || building.style === 'colonial') {
+      const x = building.x + (index % 2 === 0 ? -building.w * 0.22 : building.w * 0.22);
+      const z = building.z + (index % 3 === 0 ? -building.d * 0.2 : building.d * 0.2);
+      dummy.position.set(x, roofY + 1.25, z);
+      dummy.rotation.set(0, (index % 4) * Math.PI / 2, 0);
+      dummy.updateMatrix();
+      tanks.push(dummy.matrix.clone());
+      dummy.position.y = roofY + 0.08;
+      dummy.updateMatrix();
+      tankBases.push(dummy.matrix.clone());
+    } else if (building.style === 'modern' || building.style === 'gamarra') {
+      for (let unit = 0; unit < 2; unit++) {
+        dummy.position.set(
+          building.x + (unit === 0 ? -building.w * 0.2 : building.w * 0.2),
+          roofY + 0.65,
+          building.z - building.d * 0.18
+        );
+        dummy.rotation.set(0, (index % 2) * 0.12, 0);
+        dummy.updateMatrix();
+        acUnits.push(dummy.matrix.clone());
+      }
+    }
+  });
+
+  const addInstances = (name: string, geometry: THREE.BufferGeometry, material: THREE.Material, matrices: THREE.Matrix4[]) => {
+    if (!matrices.length) return;
+    const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
+    mesh.name = name;
+    matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    scene.add(mesh);
+  };
+  addInstances('city-rooftop-water-tanks', tankGeometry, tankMaterial, tanks);
+  addInstances('city-rooftop-tank-bases', baseGeometry, baseMaterial, tankBases);
+  addInstances('city-rooftop-hvac-units', acGeometry, acMaterial, acUnits);
+}
