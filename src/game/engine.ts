@@ -1623,7 +1623,7 @@ export class NuevaLimaEngine {
     const lookZ = -Math.cos(this.camYaw) * Math.cos(this.camPitch);
 
     let bestEnemy: EnemyEntity | null = null;
-    let bestScore = 0.88;
+    let bestScore = 0.99;
 
     for (const e of this.enemies) {
       const dx = e.x - this.camera.position.x;
@@ -1716,7 +1716,8 @@ export class NuevaLimaEngine {
     const baseDir = _vec3A.set(aimPoint.x - spawnX, aimPoint.y - spawnY, aimPoint.z - spawnZ).normalize();
     const baseYaw = Math.atan2(baseDir.x, baseDir.z);
     const basePitch = Math.asin(THREE.MathUtils.clamp(baseDir.y, -0.98, 0.98));
-    const effectiveSpread = this.isAiming ? spec.spread * 0.4 : spec.spread;
+    // La escopeta conserva su abanico; el resto es casi exacto al apuntar
+    const effectiveSpread = spec.spread * (spec.pellets > 1 ? (this.isAiming ? 0.4 : 1) : this.isAiming ? 0.1 : 0.45);
 
     if (spec.fireMode === 'throw') {
       const dirX = Math.sin(baseYaw) * Math.cos(basePitch);
@@ -1813,7 +1814,10 @@ export class NuevaLimaEngine {
     this.camera.getWorldDirection(camDir);
 
     let bestT = maxRange;
-    const minT = this.activeVehicle ? this.camDist + this.activeVehicle.halfWidth + 1 : 1.6;
+    // Empezar a buscar por delante del jugador, nunca entre la cámara y él
+    const minT = this.activeVehicle
+      ? this.camDist + this.activeVehicle.halfWidth + 1
+      : Math.max(1.6, Math.hypot(camPos.x - this.px, camPos.z - this.pz) + 0.6);
 
     // 1. Ray vs Enemy 1.80 m human hitboxes
     for (const e of this.enemies) {
@@ -1863,7 +1867,7 @@ export class NuevaLimaEngine {
     }
 
     // 4. March against Terrain, Buildings & World Colliders
-    for (let t = minT; t <= bestT; t += 2.5) {
+    for (let t = minT; t <= bestT; t += 0.4) {
       const rx = camPos.x + camDir.x * t;
       const ry = camPos.y + camDir.y * t;
       const rz = camPos.z + camDir.z * t;
@@ -3601,11 +3605,6 @@ export class NuevaLimaEngine {
         p.vy -= 32 * dt;
         p.fuseTimer = (p.fuseTimer ?? 1.4) - dt;
       }
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.z += p.vz * dt;
-      p.life -= dt;
-      p.mesh.position.set(p.x, p.y, p.z);
 
       if (p.isRocket && Math.random() < 0.85) {
         this.spawnParticles(p.x, p.y, p.z, 0x94a3b8, 1);
@@ -3613,7 +3612,15 @@ export class NuevaLimaEngine {
         this.spawnParticles(p.x, p.y, p.z, 0xf97316, 1);
       }
 
+      // Avance en tramos cortos para que una bala rápida no atraviese el blanco
       let hit = false;
+      const steps = Math.max(1, Math.ceil((Math.hypot(p.vx, p.vy, p.vz) * dt) / 0.4));
+      const stepDt = dt / steps;
+      for (let step = 0; step < steps && !hit && p.life > 0; step++) {
+      p.x += p.vx * stepDt;
+      p.y += p.vy * stepDt;
+      p.z += p.vz * stepDt;
+      p.life -= stepDt;
       const floorY = groundHeightAt(p.x, p.z);
       if (p.y <= floorY) {
         if (p.isThrowable) {
@@ -3711,6 +3718,9 @@ export class NuevaLimaEngine {
           }
         }
       }
+
+      }
+      p.mesh.position.set(p.x, p.y, p.z);
 
       const fuseExpired = p.isThrowable && (p.fuseTimer ?? 0) <= 0;
       if (hit || fuseExpired || p.life <= 0) {
