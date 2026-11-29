@@ -318,7 +318,7 @@ export class NuevaLimaEngine {
     pmrem.dispose();
 
     this.textures = createProceduralTextures(
-      Math.min(this.renderer.capabilities.getMaxAnisotropy(), 12)
+      Math.min(this.renderer.capabilities.getMaxAnisotropy(), 16)
     );
 
     // 3-Point Outdoor Lighting
