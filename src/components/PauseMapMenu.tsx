@@ -23,7 +23,9 @@ import type {
   WeatherMode,
 } from '../game/types';
 import { WEAPONS_BY_ID } from '../game/weapons';
+import { HILL_LINKS, HILL_LOOP, MOUNTAIN } from '../game/terrain';
 import { ROADWORK_ZONES, getDistrictName } from '../game/world';
+import { DIAGONAL_AVENUES } from '../game/roads';
 
 interface PauseMapMenuProps {
   hud: HUDState;
@@ -40,7 +42,7 @@ interface PauseMapMenuProps {
 }
 
 const WORLD_MIN_X = -460;
-const WORLD_MAX_X = 520;
+const WORLD_MAX_X = 1920;
 const WORLD_MIN_Z = -910;
 const WORLD_MAX_Z = 420;
 const X_ROADS = [-335, -265, -130, 0, 130, 260, 390];
@@ -114,7 +116,7 @@ export function PauseMapMenu({
   onOpenSupplyMenu,
 }: PauseMapMenuProps) {
   const [tab, setTab] = useState<PauseMenuTab>('map');
-  const [zoom, setZoom] = useState(1.1);
+  const [zoom, setZoom] = useState(0.95);
   const [pan, setPan] = useState<{ x: number; z: number }>({
     x: 40,
     z: -240,
@@ -163,10 +165,35 @@ export function PauseMapMenu({
     ctx.fillStyle = '#1b2638';
     ctx.fillRect(coastWest.x, 0, Math.max(0, cliffLine.x - coastWest.x), h);
 
-    // Cerro slopes east of x = 405
-    const cerroLine = toPx(405, WORLD_MIN_Z);
-    ctx.fillStyle = '#3b2b1e';
-    ctx.fillRect(cerroLine.x, 0, Math.max(0, w - cerroLine.x), h);
+    // Sierra: retain the earthy palette, but use an irregular foothill edge
+    // and layered contour bands so it blends naturally into the urban basin.
+    const sierraEdge: Array<[number, number]> = [
+      [405, -910], [420, -820], [448, -740], [426, -650],
+      [454, -555], [430, -465], [458, -365], [432, -260],
+      [462, -155], [438, -45], [468, 70], [442, 190], [458, 420],
+    ];
+    const edgePx = sierraEdge.map(([x, z]) => toPx(x, z));
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(edgePx[0].x, edgePx[0].y);
+    edgePx.forEach((p) => ctx.lineTo(p.x, p.y));
+    const bottomRight = toPx(WORLD_MAX_X, WORLD_MAX_Z);
+    const topRight = toPx(WORLD_MAX_X, WORLD_MIN_Z);
+    ctx.lineTo(bottomRight.x, bottomRight.y);
+    ctx.lineTo(topRight.x, topRight.y);
+    ctx.closePath();
+    const sierraGradient = ctx.createLinearGradient(edgePx[0].x - 35, 0, edgePx[0].x + 150, 0);
+    sierraGradient.addColorStop(0, '#302b27');
+    sierraGradient.addColorStop(0.22, '#3b3027');
+    sierraGradient.addColorStop(1, '#493526');
+    ctx.fillStyle = sierraGradient;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(190, 155, 112, 0.28)';
+    ctx.lineWidth = Math.max(2, 5 * zoom);
+    ctx.beginPath();
+    edgePx.forEach((p, i) => { if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+    ctx.stroke();
+    ctx.restore();
 
     // Callao Port & Nuevo Jorge Chávez tarmac
     const callaoTL = toPx(-350, -860);
@@ -188,6 +215,29 @@ export function PauseMapMenu({
     const smpTL = toPx(24, -571);
     const smpBR = toPx(106, -489);
     ctx.fillRect(smpTL.x, smpTL.y, smpBR.x - smpTL.x, smpBR.y - smpTL.y);
+
+    // Nacimiento del río en la montaña
+    ctx.strokeStyle = '#075985';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    const spring = toPx(MOUNTAIN.x - 18, MOUNTAIN.z);
+    const mouth = toPx(402, MOUNTAIN.z);
+    ctx.moveTo(spring.x, spring.y);
+    ctx.lineTo(mouth.x, mouth.y);
+    ctx.stroke();
+
+    // Carreteras de los cerros
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)';
+    ctx.lineWidth = Math.max(2, 3.5 * zoom);
+    [[...HILL_LOOP, HILL_LOOP[0]], ...HILL_LINKS.map((l) => [...l.points, HILL_LOOP[l.loopIndex]])].forEach((line) => {
+      ctx.beginPath();
+      line.forEach(([x, z], i) => {
+        const p = toPx(x, z);
+        if (i) ctx.lineTo(p.x, p.y);
+        else ctx.moveTo(p.x, p.y);
+      });
+      ctx.stroke();
+    });
 
     // Street Grid
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.34)';
@@ -230,6 +280,50 @@ export function PauseMapMenu({
     ctx.moveTo(l1A.x, l1A.y);
     ctx.lineTo(l1B.x, l1B.y);
     ctx.stroke();
+    ctx.restore();
+
+    // Real diagonal avenue centerlines: dark road casing plus light concrete
+    // border, matching the streets physically created in the 3D world.
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    DIAGONAL_AVENUES.forEach((line) => {
+      ctx.beginPath();
+      line.forEach(([x, z], i) => {
+        const p = toPx(x, z);
+        if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
+      });
+      ctx.strokeStyle = 'rgba(18, 20, 22, 0.95)';
+      ctx.lineWidth = Math.max(4, 10 * zoom);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(218, 220, 220, 0.98)';
+      ctx.lineWidth = Math.max(2.5, 7 * zoom);
+      ctx.stroke();
+    });
+
+    // Línea 2 underground: dashed violet route with station dots.
+    const line2 = [[-250, -690], [-145, -620], [-35, -550], [75, -480], [185, -410], [295, -340]] as Array<[number, number]>;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.95)';
+    ctx.lineWidth = Math.max(2, 3.2 * zoom);
+    ctx.setLineDash([9, 6]);
+    ctx.beginPath();
+    line2.forEach(([x, z], i) => {
+      const p = toPx(x, z);
+      if (i) ctx.lineTo(p.x, p.y);
+      else ctx.moveTo(p.x, p.y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+    line2.forEach(([x, z], i) => {
+      const p = toPx(x, z);
+      ctx.fillStyle = '#e9d5ff';
+      ctx.strokeStyle = '#6b21a8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(3, 4.2 * zoom), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
     ctx.restore();
 
     // Roadworks
@@ -494,14 +588,14 @@ export function PauseMapMenu({
               <div className="relative flex min-h-[380px] flex-col overflow-hidden rounded-xl border border-white/12 bg-[#09101c]">
                 <canvas
                   ref={canvasRef}
-                  width={840}
-                  height={560}
+                  width={1200}
+                  height={800}
                   onPointerDown={handleCanvasPointerDown}
                   onPointerMove={handleCanvasPointerMove}
                   onPointerUp={handleCanvasPointerUp}
                   onWheel={(e) => {
                     e.preventDefault();
-                    setZoom((z) => Math.max(0.85, Math.min(3.2, z - e.deltaY * 0.0015)));
+                    setZoom((z) => Math.max(0.55, Math.min(3.6, z - e.deltaY * 0.0015)));
                   }}
                   className="h-full w-full cursor-crosshair object-contain"
                 />
@@ -510,7 +604,7 @@ export function PauseMapMenu({
                 <div className="absolute right-3 top-3 flex flex-col gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => Math.min(3.2, z + 0.35))}
+                    onClick={() => setZoom((z) => Math.min(3.6, z + 0.35))}
                     className="rounded-md border border-white/15 bg-[#0b101b] p-2 text-slate-200 hover:text-white"
                     title="Acercar"
                   >
@@ -518,7 +612,7 @@ export function PauseMapMenu({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => Math.max(0.85, z - 0.35))}
+                    onClick={() => setZoom((z) => Math.max(0.55, z - 0.35))}
                     className="rounded-md border border-white/15 bg-[#0b101b] p-2 text-slate-200 hover:text-white"
                     title="Alejar"
                   >
@@ -527,7 +621,7 @@ export function PauseMapMenu({
                   <button
                     type="button"
                     onClick={() => {
-                      setZoom(1.2);
+                      setZoom(1.15);
                       setPan({ x: hud.playerX, z: hud.playerZ });
                     }}
                     className="rounded-md border border-white/15 bg-[#0b101b] p-2 text-slate-200 hover:text-white"

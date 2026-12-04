@@ -48,6 +48,12 @@ import {
   waterSurfaceAt,
   type WorldHandles,
 } from './world';
+import { HILLS_MAX_X } from './terrain';
+import { mergeStaticMeshes } from './optimize';
+import { buildCityDetail, buildRooftopDetail, buildStreetInfrastructure } from './cityDetail';
+import { createAirliner, PROLOGUE_DURATION } from './cinematic';
+import { CARJACK_DURATION, createDoor, disposeDoor, type Carjack } from './carjack';
+import { laneStart, nearestRoute, reverseRoute, steer, type Route } from './traffic';
 
 interface Projectile {
   mesh: THREE.Mesh;
@@ -106,6 +112,8 @@ function getWantedTierLabel(stars: number): string {
       return 'Nivel 4 · Escuadrón Táctico SUAT';
     case 5:
       return 'Nivel 5 · Fuerzas Especiales + Heli';
+    case 6:
+      return 'Nivel 6 · Ejército + Helicópteros';
     default:
       return 'Sin Búsqueda';
   }
@@ -138,9 +146,13 @@ export class NuevaLimaEngine {
   private missionRing!: THREE.Mesh;
   private helicopterGroup!: THREE.Group;
   private helicopterRotor!: THREE.Mesh;
+  private helicopterRotorCross!: THREE.Mesh;
+  private helicopterTailRotor!: THREE.Mesh;
   private helicopterSpot!: THREE.Mesh;
+  private helicopterNavLights: THREE.Mesh[] = [];
 
   private frameId = 0;
+  private timeoutId = 0;
   private disposed = false;
   private lastHudPush = 0;
 
@@ -157,6 +169,14 @@ export class NuevaLimaEngine {
   private pvz = 0;
   private pAngle = Math.PI;
   private grounded = true;
+  private sunOffset = new THREE.Vector3(-280, 340, 180);
+  private airliner: THREE.Group | null = null;
+  private carjack: Carjack | null = null;
+  /** Vehículos sin conductor: se quedan estacionados. */
+  private emptied = new Set<number>();
+  private frameAvg = 1 / 60;
+  private qualityTimer = 0;
+  private routes = new Map<number, Route>();
   private walkCycle = 0;
   private dashTimer = 0;
   private dashCooldown = 0;
@@ -184,6 +204,7 @@ export class NuevaLimaEngine {
   private kills = 0;
   private missionsCompleted = 0;
   private activeVehicle: VehicleEntity | null = null;
+  private metroRide = false;
 
   // Weapons
   private currentWeaponId: WeaponId = 'pistol';
@@ -214,6 +235,8 @@ export class NuevaLimaEngine {
   private cinematicElapsed = 0;
   private cinematicCaption = '';
   private cinematicBlend = 0;
+  private missionCinematic = false;
+  private completedMissionForCutscene: MissionState | null = null;
   private timeOfDayHours = 15.5;
   private autoTimeCycle = true;
   private radioStation: RadioStationId = 'off';
@@ -268,8 +291,8 @@ export class NuevaLimaEngine {
 
   private initScene() {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x525c6e);
-    this.scene.fog = new THREE.FogExp2(0x525c6e, 0.00165);
+    this.scene.background = new THREE.Color(0x66758a);
+    this.scene.fog = new THREE.FogExp2(0xb8bdc1, 0.00115);
 
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
@@ -278,14 +301,17 @@ export class NuevaLimaEngine {
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl,
       powerPreference: 'high-performance',
+      failIfMajorPerformanceCaveat: false,
     });
     this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    // Balanced browser preset: cap DPR to avoid rendering millions of unnecessary pixels.
+    // High-fidelity desktop preset: sharper native resolution and denser shadows.
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isSoftwareGl ? 1 : 1.6));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.container.innerHTML = '';
     this.container.appendChild(this.renderer.domElement);
@@ -296,30 +322,34 @@ export class NuevaLimaEngine {
     pmrem.dispose();
 
     this.textures = createProceduralTextures(
-      this.renderer.capabilities.getMaxAnisotropy()
+      Math.min(this.renderer.capabilities.getMaxAnisotropy(), 16)
     );
 
     // 3-Point Outdoor Lighting
-    this.hemiLight = new THREE.HemisphereLight(0xcbd5e1, 0x1e293b, 1.05);
+    this.hemiLight = new THREE.HemisphereLight(0xe4e7e8, 0x4a4b4b, 1.08);
     this.scene.add(this.hemiLight);
 
-    this.dirLight = new THREE.DirectionalLight(0xe2e8f0, 1.15);
+    this.dirLight = new THREE.DirectionalLight(0xffe6ca, 0.92);
     this.dirLight.position.set(-280, 340, 180);
     this.dirLight.castShadow = !this.isSoftwareGl;
-    this.dirLight.shadow.mapSize.width = 2048;
-    this.dirLight.shadow.mapSize.height = 2048;
-    this.dirLight.shadow.camera.near = 50;
-    this.dirLight.shadow.camera.far = 1100;
-    const d = 440;
+    this.dirLight.shadow.mapSize.set(2048, 2048);
+    this.dirLight.shadow.camera.near = 20;
+    this.dirLight.shadow.camera.far = 800;
+    const d = 100;
     this.dirLight.shadow.camera.left = -d;
     this.dirLight.shadow.camera.right = d;
     this.dirLight.shadow.camera.top = d;
     this.dirLight.shadow.camera.bottom = -d;
+    this.scene.add(this.dirLight.target);
     this.dirLight.shadow.bias = -0.0005;
     this.dirLight.shadow.normalBias = 0.02;
     this.scene.add(this.dirLight);
 
     this.world = buildLimaWorld(this.scene, this.textures, this.isSoftwareGl);
+    buildCityDetail(this.scene);
+    buildStreetInfrastructure(this.scene);
+    buildRooftopDetail(this.scene);
+    mergeStaticMeshes(this.scene, this.world);
 
     // Player Rig + Weapon Models
     this.playerRig = createPlayerModel(this.textures.contactShadow);
@@ -382,6 +412,38 @@ export class NuevaLimaEngine {
     );
     this.helicopterRotor.position.y = 1.65;
     this.helicopterGroup.add(this.helicopterRotor);
+    this.helicopterRotorCross = new THREE.Mesh(
+      new THREE.BoxGeometry(0.65, 0.14, 12.5),
+      new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.82, roughness: 0.28 })
+    );
+    this.helicopterRotorCross.position.y = 1.66;
+    this.helicopterGroup.add(this.helicopterRotorCross);
+    this.helicopterTailRotor = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 3.2, 0.42),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.7, roughness: 0.3 })
+    );
+    this.helicopterTailRotor.position.set(0, 0.45, -9.05);
+    this.helicopterGroup.add(this.helicopterTailRotor);
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, roughness: 0.16, metalness: 0.22, transparent: true, opacity: 0.72, clearcoat: 0.9, clearcoatRoughness: 0.12 });
+    const cockpit = new THREE.Mesh(new THREE.BoxGeometry(2.55, 1.35, 2.15), glassMat);
+    cockpit.position.set(0, 0.38, 2.55);
+    this.helicopterGroup.add(cockpit);
+    const skidMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.72, roughness: 0.38 });
+    for (const side of [-1, 1]) {
+      const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 7.8, 8), skidMat);
+      skid.rotation.x = Math.PI / 2;
+      skid.position.set(side * 1.25, -1.45, 0.1);
+      this.helicopterGroup.add(skid);
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.0, 8), skidMat);
+      strut.position.set(side * 1.25, -0.92, 1.4);
+      this.helicopterGroup.add(strut);
+    }
+    const navRed = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true }));
+    const navGreen = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true }));
+    navRed.position.set(-1.72, 0.2, 0);
+    navGreen.position.set(1.72, 0.2, 0);
+    this.helicopterGroup.add(navRed, navGreen);
+    this.helicopterNavLights = [navRed, navGreen];
 
     this.helicopterSpot = new THREE.Mesh(
       new THREE.ConeGeometry(16, 62, 16, 1, true),
@@ -444,7 +506,7 @@ export class NuevaLimaEngine {
     const sunX = -Math.cos(sunAngle) * 760;
     const sunY = Math.max(-120, sunElev * 420);
     const sunZ = -180;
-    this.dirLight.position.set(sunX, Math.max(85, sunY), sunZ);
+    this.sunOffset.set(sunX, Math.max(85, sunY), sunZ).setLength(400);
     this.world.sunMesh.position.set(sunX * 1.15, sunY * 1.1 + 40, sunZ);
     this.world.sunMesh.lookAt(0, 0, 0);
 
@@ -510,8 +572,13 @@ export class NuevaLimaEngine {
     const spawns: Array<[VehicleType, number, number, number]> = [
       ['sports', 45, 58, -Math.PI / 2],
       ['taxi', -22, 20, 0],
-      ['metropolitano', 0, -40, 0],
-      ['metropolitano', 0, 145, Math.PI],
+      ['metropolitano', -4.8, -40, 0],
+      ['metropolitano', 4.8, 145, Math.PI],
+      // Carretera de los cerros
+      ['sports', 636, -199, 0],
+      ['combi', 1050, -756, Math.PI / 2],
+      ['taxi', 1646, -200, 0],
+      ['delivery', 1150, 174, -Math.PI / 2],
       ['combi', -130, -80, Math.PI],
       ['delivery', 82, 55, Math.PI / 2],
       ['delivery', 195, -135, 0],
@@ -532,12 +599,51 @@ export class NuevaLimaEngine {
       ['taxi', -130, -725, 0],
       ['sports', -265, -620, 0],
       ['police', 260, -465, 0],
+      // Additional everyday traffic to keep the main districts active.
+      ['taxi', 130, 250, Math.PI],
+      ['sports', -130, 250, 0],
+      ['combi', 260, -260, Math.PI / 2],
+      ['mototaxi', 65, -735, 0],
+      ['mototaxi', 195, -650, Math.PI],
+      ['delivery', -130, -500, Math.PI / 2],
+      ['taxi', 0, -790, 0],
+      ['combi', 130, -780, Math.PI],
+      ['sports', 260, -595, Math.PI / 2],
+      ['moto', -265, -465, 0],
+      ['taxi', 390, -195, Math.PI],
+      ['combi', 390, 65, Math.PI / 2],
+      ['delivery', -130, 65, 0],
+      ['mototaxi', 0, -325, Math.PI / 2],
+      ['sports', 130, 195, 0],
+      ['taxi', 260, 195, Math.PI / 2],
+      // Sierra viva: taxis, combis, motos y camionetas recorren todo el circuito de montaña.
+      ['taxi', 780, -440, Math.PI / 2],
+      ['combi', 1050, -760, 0],
+      ['taxi', 1450, -800, Math.PI / 2],
+      ['mototaxi', 1780, -560, 0],
+      ['taxi', 1650, -200, Math.PI],
+      ['combi', 1820, 150, Math.PI / 2],
+      ['delivery', 1500, 360, Math.PI],
+      ['mototaxi', 1150, 170, -Math.PI / 2],
+      ['taxi', 880, 360, Math.PI],
+      ['combi', 660, 195, Math.PI / 2],
+      ['sports', 770, 0, 0],
+      ['pickup', 990, -390, Math.PI / 2],
     ];
     spawns.forEach(([type, x, z, angle]) => {
       const y = groundHeightAt(x, z);
       const [sx, sz] = this.resolveBuildingCollision(x, y, z, 1.4);
       const v = createVehicleModel(this.nextEntityId++, type, sx, y, sz, angle, this.textures.contactShadow);
       v.aiMode = type === 'metropolitano' ? 'corridor' : type === 'combi' || type === 'mototaxi' || type === 'delivery' ? 'weave' : 'grid';
+      const route = nearestRoute(v.x, v.z, v.angle, type === 'metropolitano');
+      const lane = laneStart(route, v.x, v.z);
+      v.x = lane.x;
+      v.z = lane.z;
+      v.angle = Math.atan2(lane.fx, lane.fz);
+      v.y = groundHeightAt(v.x, v.z);
+      v.mesh.position.set(v.x, v.y, v.z);
+      v.mesh.rotation.y = v.angle;
+      this.routes.set(v.id, route);
       this.scene.add(v.mesh);
       this.vehicles.push(v);
     });
@@ -553,7 +659,7 @@ export class NuevaLimaEngine {
       [435, -65],
       [455, 65],
       // San Martín de Porres sectors
-      [65, -595],
+      [95, -621],
       [-130, -680],
       [195, -560],
       [-65, -740],
@@ -574,6 +680,35 @@ export class NuevaLimaEngine {
       ['citizen', 62, -522], // Parque Mayta Cápac S.M.P.
       ['merchant', 12, -590], // Óvalo Habich S.M.P.
       ['citizen', -245, -630], // Callao Puerto / Aduanas
+      ['citizen', -95, 155],
+      ['citizen', -65, 95],
+      ['citizen', 95, 85],
+      ['citizen', 175, 45],
+      ['merchant', 205, -92],
+      ['citizen', 305, -30],
+      ['citizen', 350, -145],
+      ['citizen', -205, -95],
+      ['citizen', -180, -280],
+      ['merchant', 85, -300],
+      ['citizen', 190, -365],
+      ['citizen', 285, -465],
+      ['citizen', -205, -525],
+      ['merchant', -65, -575],
+      ['citizen', 150, -575],
+      ['citizen', 285, -650],
+      ['citizen', 65, -780],
+      ['citizen', -265, -780],
+      ['citizen', 345, 220],
+      ['merchant', 305, 120],
+      // Vecinos y visitantes en las plazas de los tres pueblos serranos.
+      ['citizen', 972, -390], ['citizen', 1008, -390], ['citizen', 990, -371],
+      ['merchant', 990, -414], ['citizen', 965, -410], ['citizen', 1018, -414],
+      ['citizen', 1422, -200], ['citizen', 1458, -200], ['citizen', 1440, -181],
+      ['merchant', 1440, -224], ['citizen', 1415, -220], ['citizen', 1468, -224],
+      ['citizen', 1182, -40], ['citizen', 1218, -40], ['citizen', 1200, -21],
+      ['merchant', 1200, -64], ['citizen', 1175, -60], ['citizen', 1228, -64],
+      ['citizen', 955, -350], ['citizen', 1025, -350], ['citizen', 1398, -165],
+      ['citizen', 1480, -240], ['citizen', 1160, -5], ['citizen', 1240, -80],
     ];
     citizens.forEach(([role, cx, cz]) => this.spawnEnemy(role, cx, cz));
   }
@@ -628,6 +763,15 @@ export class NuevaLimaEngine {
 
   private spawnNextMission() {
     const templates: Array<Omit<MissionState, 'id'>> = [
+      {
+        title: 'Primera misión · Regresa a tu JATO',
+        description: 'Vuelve a tu JATO en San Martín de Porres (zona Av. Habich / José Granda). Entra al refugio y alcanza el punto de guardado para registrar tu partida.',
+        type: 'home',
+        targetX: 65,
+        targetZ: -621,
+        reward: 0,
+        remainingTargets: 0,
+      },
       {
         title: 'Corredor Vía Expresa · Javier Prado',
         description: 'Entrega el paquete junto a la estación del Metropolitano sin alerta policial.',
@@ -699,6 +843,9 @@ export class NuevaLimaEngine {
     const my = groundHeightAt(this.mission.targetX, this.mission.targetZ);
     this.missionBeacon.position.set(this.mission.targetX, my + 5, this.mission.targetZ);
     this.missionRing.position.set(this.mission.targetX, my + 0.35, this.mission.targetZ);
+    const beaconColor = this.mission.type === 'home' ? 0x38bdf8 : 0xfacc15;
+    (this.missionBeacon.material as THREE.MeshBasicMaterial).color.setHex(beaconColor);
+    (this.missionRing.material as THREE.MeshBasicMaterial).color.setHex(beaconColor);
 
     if (this.mission.type === 'eliminate') {
       for (let i = 0; i < 3; i++) {
@@ -723,17 +870,77 @@ export class NuevaLimaEngine {
     this.cinematicActive = true;
     this.cinematicElapsed = 0;
     this.cinematicBlend = 0;
-    this.cinematicCaption = 'Costa Verde y Acantilados · Lima Metropolitana 2026';
+    this.cinematicCaption = 'Después de escapar a España, Diego vuelve a su país.';
     this.pushHUD(true);
   }
 
   public skipCinematic() {
     if (!this.cinematicActive) return;
+    if (this.missionCinematic) {
+      this.finishMissionCinematic();
+      return;
+    }
     this.cinematicActive = false;
+    this.endPrologue();
     this.cinematicBlend = 1.0;
     this.cinematicCaption = '';
-    this.showBanner('Bienvenido a Nueva Lima · Costa Verde City', 3.0);
+    this.showBanner('Bienvenido de vuelta, Diego', 3.0);
     this.pushHUD(true);
+  }
+
+  private finishMissionCinematic() {
+    if (!this.missionCinematic) return;
+    const completed = this.completedMissionForCutscene;
+    this.missionCinematic = false;
+    this.completedMissionForCutscene = null;
+    this.cinematicActive = false;
+    this.cinematicCaption = '';
+    this.playerRig.group.visible = true;
+    this.playerRig.group.position.set(this.px, this.py, this.pz);
+    this.playerRig.group.rotation.y = this.pAngle;
+    this.cinematicBlend = 1;
+    this.spawnNextMission();
+    this.showBanner(completed ? `La historia continúa · ${completed.title}` : 'La historia continúa', 3.2);
+    this.pushHUD(true);
+  }
+
+  private updateMissionCinematic(dt: number) {
+    this.cinematicElapsed += dt;
+    const t = this.cinematicElapsed;
+    const completed = this.completedMissionForCutscene;
+    if (!completed) { this.finishMissionCinematic(); return; }
+
+    const chapters = [
+      ['CAPÍTULO I · EL REGRESO', 'La gente vuelve a creer. La reconstrucción comienza desde los barrios y sus comunidades.', 'Un futuro compartido no se conquista: se construye.'],
+      ['CAPÍTULO II · LAS RUTAS', 'Los caminos vuelven a conectar mercados, puertos y pueblos olvidados.', 'Cada ruta abierta acerca a la ciudad a su gente.'],
+      ['CAPÍTULO III · LA UNIÓN', 'Los barrios dejan de trabajar aislados y forman una red de apoyo.', 'La fuerza está en cooperar y cuidar lo que es de todos.'],
+      ['CAPÍTULO IV · EL COMERCIO', 'Los emprendedores recuperan sus espacios y las plazas vuelven a llenarse.', 'La prosperidad nace del trabajo y del intercambio.'],
+      ['CAPÍTULO V · TERRITORIO VIVO', 'La sierra, la costa y la ciudad vuelven a estar conectadas.', 'Un país diverso, una historia compartida.'],
+      ['CAPÍTULO VI · LA CONFIANZA', 'La ciudadanía recupera sus espacios públicos y exige instituciones que respondan.', 'La verdadera autoridad se gana sirviendo.'],
+      ['CAPÍTULO VII · MEMORIA Y FUTURO', 'La historia inspira, pero el nuevo imperio será una alianza de pueblos libres.', 'No se trata de volver al pasado: se trata de construir algo mejor.'],
+      ['CAPÍTULO VIII · UN NUEVO AMANECER', 'La recuperación deja de ser un sueño y se convierte en un proyecto colectivo.', 'El legado se mide por las oportunidades que dejamos a quienes vienen.'],
+    ];
+    const chapter = chapters[(Math.max(1, completed.id) - 1) % chapters.length];
+    const phase = Math.min(2, Math.floor(t / 2.8));
+    this.cinematicCaption = `${chapter[0]}\n${chapter[phase === 0 ? 1 : 2]}`;
+
+    // Three calm establishing shots: protagonist, neighborhood and wide city panorama.
+    const targetX = completed.targetX;
+    const targetZ = completed.targetZ;
+    const angle = t * 0.12 + this.pAngle;
+    const radius = t < 2.8 ? 13 : t < 5.6 ? 24 : 38;
+    const height = t < 2.8 ? 6 : t < 5.6 ? 11 : 19;
+    const focusX = THREE.MathUtils.lerp(this.px, targetX, THREE.MathUtils.smoothstep(t, 0, 7.5));
+    const focusZ = THREE.MathUtils.lerp(this.pz, targetZ, THREE.MathUtils.smoothstep(t, 0, 7.5));
+    const focusY = groundHeightAt(focusX, focusZ) + (t < 2.8 ? 2.2 : 3.0);
+    this.playerRig.group.visible = true;
+    this.playerRig.group.position.set(this.px, this.py, this.pz);
+    this.playerRig.group.rotation.y = this.pAngle;
+    this.camera.position.set(focusX + Math.sin(angle) * radius, focusY + height, focusZ + Math.cos(angle) * radius);
+    this.camera.lookAt(focusX, focusY, focusZ);
+    this.scene.getObjectByName('sky')?.position.set(this.camera.position.x, 0, this.camera.position.z);
+    if (t >= 8.4) this.finishMissionCinematic();
+    this.pushHUD(false);
   }
 
   public restart() {
@@ -756,6 +963,8 @@ export class NuevaLimaEngine {
     this.freeCamera = false;
     this.pauseMenuOpen = false;
     this.cinematicActive = false;
+    this.endPrologue();
+    this.cancelCarjack();
     this.activeVehicle = null;
     this.playerRig.group.visible = true;
     this.playerRig.bodyPivot.rotation.set(0, 0, 0);
@@ -1030,6 +1239,124 @@ export class NuevaLimaEngine {
     this.buySupplyItem('tactical_pack');
   }
 
+  private executeCheatCommand(rawCommand: string) {
+    const command = rawCommand.trim().toUpperCase().replace(/\s+/g, '');
+    switch (command) {
+      case 'SALUD':
+        this.health = this.maxHealth;
+        this.gameOver = false;
+        this.showBanner('Comando SALUD: vida restaurada al 100%', 2.5);
+        break;
+      case 'ARMADURA':
+      case 'BLINDAJE':
+        this.armor = this.maxArmor;
+        this.showBanner('Comando ARMADURA: blindaje al 100%', 2.5);
+        break;
+      case 'DINERO':
+      case 'PLATA':
+        this.money += 5000;
+        this.showBanner('Comando DINERO: +S/ 5,000', 2.5);
+        break;
+      case 'REPARAR':
+        this.repairVehicleAtWorkshop();
+        break;
+      case 'GUARDAR':
+        this.saveGameAtJato();
+        break;
+      case 'CARGAR':
+        this.loadGameAtJato();
+        break;
+      default:
+        this.showBanner('Comando no reconocido. Prueba SALUD, ARMADURA, DINERO, REPARAR, GUARDAR o CARGAR.', 3.5);
+        break;
+    }
+    this.pushHUD(true);
+  }
+
+  private repairVehicleAtWorkshop() {
+    if (!this.activeVehicle) {
+      this.showBanner('Taller Lima: primero sube a un vehículo.', 2.2);
+      return;
+    }
+    if (Math.hypot(this.activeVehicle.x - 130, this.activeVehicle.z + 300) > 12) {
+      this.showBanner('Acércate al marcador del Taller Lima para reparar.', 2.4);
+      return;
+    }
+    this.activeVehicle.hp = this.activeVehicle.maxHp;
+    this.activeVehicle.isDestroyed = false;
+    this.activeVehicle.mesh.visible = true;
+    this.activeVehicle.speed = 0;
+    this.showBanner('Taller Lima: vehículo reparado al 100%', 2.5);
+    soundEngine.playPickup();
+    this.pushHUD(true);
+  }
+
+  private saveGameAtJato() {
+    try {
+      const save = {
+        version: 1,
+        px: this.px,
+        pz: this.pz,
+        health: this.health,
+        armor: this.armor,
+        stamina: this.stamina,
+        nitro: this.nitro,
+        money: this.money,
+        bankMoney: this.bankMoney,
+        score: this.score,
+        kills: this.kills,
+        missionsCompleted: this.missionsCompleted,
+        missionIdCounter: this.missionIdCounter,
+        weather: this.weather,
+        timeOfDayHours: this.timeOfDayHours,
+      };
+      localStorage.setItem('nueva-lima-city-save-v1', JSON.stringify(save));
+      this.showBanner('JATO: partida guardada correctamente.', 2.5);
+      soundEngine.playPickup();
+    } catch {
+      this.showBanner('No se pudo guardar. Revisa el almacenamiento del navegador.', 3);
+    }
+  }
+
+  private loadGameAtJato() {
+    try {
+      const raw = localStorage.getItem('nueva-lima-city-save-v1');
+      if (!raw) {
+        this.showBanner('JATO: todavía no tienes una partida guardada.', 2.5);
+        return;
+      }
+      const save = JSON.parse(raw) as Record<string, unknown>;
+      const numberValue = (key: string, fallback: number) =>
+        typeof save[key] === 'number' && Number.isFinite(save[key]) ? save[key] as number : fallback;
+      this.px = THREE.MathUtils.clamp(numberValue('px', 65), -640, HILLS_MAX_X - 12);
+      this.pz = THREE.MathUtils.clamp(numberValue('pz', 48), -890, 430);
+      this.py = groundHeightAt(this.px, this.pz);
+      this.pvx = this.pvy = this.pvz = 0;
+      this.health = THREE.MathUtils.clamp(numberValue('health', this.maxHealth), 1, this.maxHealth);
+      this.armor = THREE.MathUtils.clamp(numberValue('armor', 50), 0, this.maxArmor);
+      this.stamina = THREE.MathUtils.clamp(numberValue('stamina', 100), 0, 100);
+      this.nitro = THREE.MathUtils.clamp(numberValue('nitro', 100), 0, 100);
+      this.money = Math.max(0, numberValue('money', 450));
+      this.bankMoney = Math.max(0, numberValue('bankMoney', 1200));
+      this.score = Math.max(0, numberValue('score', 0));
+      this.kills = Math.max(0, numberValue('kills', 0));
+      this.missionsCompleted = Math.max(0, numberValue('missionsCompleted', 0));
+      this.missionIdCounter = Math.max(1, Math.floor(numberValue('missionIdCounter', 1)));
+      const savedWeather = save.weather;
+      if (savedWeather === 'panza_de_burro' || savedWeather === 'garua_nocturna' || savedWeather === 'verano_costa_verde') this.weather = savedWeather;
+      this.timeOfDayHours = THREE.MathUtils.clamp(numberValue('timeOfDayHours', 15), 0, 24);
+      this.activeVehicle = null;
+      this.playerRig.group.visible = true;
+      this.playerRig.group.position.set(this.px, this.py, this.pz);
+      this.applyWeatherVisuals(this.weather);
+      this.showBanner('JATO: partida cargada. ¡Bienvenido de vuelta!', 2.8);
+      soundEngine.playPickup();
+      this.pushHUD(true);
+    } catch {
+      this.showBanner('La partida guardada está dañada o no es compatible.', 3);
+    }
+  }
+
   private pushNotification(text: string, accent: 'info' | 'warning' | 'success' = 'info') {
     this.notifications.unshift({ id: this.nextNotifId++, text, accent, ttl: 4.0 });
     if (this.notifications.length > 3) {
@@ -1050,6 +1377,13 @@ export class NuevaLimaEngine {
     this.keys[e.code] = true;
     if (!this.started || this.gameOver) return;
     soundEngine.unlock();
+
+    if (e.code === 'F10' && !e.repeat) {
+      e.preventDefault();
+      const command = window.prompt('Comandos de Nueva Lima City: SALUD, ARMADURA, DINERO, REPARAR, GUARDAR, CARGAR');
+      if (command) this.executeCheatCommand(command);
+      return;
+    }
 
     if (this.cinematicActive) {
       if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') && !e.repeat) {
@@ -1088,7 +1422,7 @@ export class NuevaLimaEngine {
       return;
     }
 
-    if (this.supplyMenuOpen || this.pauseMenuOpen) return;
+    if (this.supplyMenuOpen || this.pauseMenuOpen || this.carjack) return;
 
     if (e.code === 'Tab') {
       e.preventDefault();
@@ -1120,7 +1454,7 @@ export class NuevaLimaEngine {
     else if (e.code === 'KeyX') this.toggleShoulderSide();
     else if (e.code === 'KeyG') this.toggleSoftLock();
     else if (e.code === 'KeyE') {
-      if (this.activeVehicle) this.triggerHorn();
+      if (this.activeVehicle && Math.hypot(this.activeVehicle.x - 130, this.activeVehicle.z + 300) >= 12) this.triggerHorn();
       else this.interactInteriorOrDoor();
     } else if (e.code === 'KeyC' && !this.isSwimming) this.triggerDodgeRoll();
     else if (e.code === 'KeyV') {
@@ -1264,10 +1598,29 @@ export class NuevaLimaEngine {
   private onContextLost = (e: Event) => {
     e.preventDefault();
     cancelAnimationFrame(this.frameId);
+    clearTimeout(this.timeoutId);
+    this.frameId = 0;
+    this.timeoutId = 0;
+    this.showBanner('Gráficos pausados · esperando recuperar WebGL', 3);
+  };
+
+  private onWindowBlur = () => {
+    this.keys = {};
+    this.isMouseFiring = false;
+    this.isDraggingCam = false;
+    this.isAiming = false;
+    this.isAimToggle = false;
+    this.lastMouseX = null;
+    this.lastMouseY = null;
+    this.edgeTurnDir = 0;
+  };
+
+  private onVisibilityChange = () => {
+    if (document.hidden) this.onWindowBlur();
   };
 
   private onContextRestored = () => {
-    this.loop();
+    if (!this.disposed) this.loop();
   };
 
   private bindEvents() {
@@ -1279,6 +1632,8 @@ export class NuevaLimaEngine {
     window.addEventListener('wheel', this.onWheel, { passive: true });
     window.addEventListener('contextmenu', this.onContextMenu);
     window.addEventListener('resize', this.onResize);
+    window.addEventListener('blur', this.onWindowBlur);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
     this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored);
   }
@@ -1286,7 +1641,9 @@ export class NuevaLimaEngine {
   public dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
-    clearTimeout(this.frameId);
+    clearTimeout(this.timeoutId);
+    this.frameId = 0;
+    this.timeoutId = 0;
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('mousedown', this.onMouseDown);
@@ -1295,6 +1652,8 @@ export class NuevaLimaEngine {
     window.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('contextmenu', this.onContextMenu);
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('blur', this.onWindowBlur);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.timer.dispose();
@@ -1394,18 +1753,104 @@ export class NuevaLimaEngine {
     if (nearest) {
       this.inCover = false;
       this.isSwimming = false;
+      this.isAiming = false;
+      this.isAimToggle = false;
+      this.isMouseFiring = false;
       this.playerRig.bodyPivot.rotation.set(0, 0, 0);
-      this.activeVehicle = nearest;
-      this.activeVehicle.isPoliceChaser = false;
-      this.playerRig.group.visible = false;
-      this.camDist = 7.8;
-      soundEngine.playEnterVehicle();
-      this.showBanner(`Conduciendo: ${nearest.name}`, 2.0);
-      if (nearest.type === 'police' && this.wanted < 2) {
-        this.raiseWanted(2);
-      }
-      this.pushHUD(true);
+      nearest.isPoliceChaser = false;
+      nearest.speed = 0;
+      nearest.vx = 0;
+      nearest.vz = 0;
+      this.carjack = {
+        vehicle: nearest,
+        time: 0,
+        startX: this.px,
+        startZ: this.pz,
+        occupied: !this.emptied.has(nearest.id),
+        ejected: false,
+        door: createDoor(nearest),
+      };
     }
+  }
+
+  /** Caminar a la puerta, abrirla, sacar al conductor y subir. */
+  private updateCarjack(dt: number) {
+    const job = this.carjack!;
+    const v = job.vehicle;
+    if (v.isDestroyed) {
+      this.cancelCarjack();
+      return;
+    }
+    job.time += dt;
+    v.mesh.position.set(v.x, v.y, v.z);
+    v.mesh.rotation.y = v.angle;
+    const t = job.time;
+    const lerp = THREE.MathUtils.lerp;
+    const part = (from: number, to: number) => THREE.MathUtils.smoothstep(t, from, to);
+    const rig = this.playerRig;
+    // Lado del conductor
+    const sideX = Math.cos(v.angle);
+    const sideZ = -Math.sin(v.angle);
+    const doorX = v.x + sideX * (v.halfWidth + 0.75);
+    const doorZ = v.z + sideZ * (v.halfWidth + 0.75);
+
+    const walk = part(0, 0.4);
+    const climb = part(1.0, CARJACK_DURATION);
+    this.px = lerp(lerp(job.startX, doorX, walk), v.x, climb);
+    this.pz = lerp(lerp(job.startZ, doorZ, walk), v.z, climb);
+    this.py = groundHeightAt(this.px, this.pz);
+    this.pvx = 0;
+    this.pvz = 0;
+    this.pAngle = Math.atan2(-sideX, -sideZ);
+    rig.group.position.set(this.px, this.py, this.pz);
+    rig.group.rotation.y = this.pAngle;
+    rig.bodyPivot.position.y = -0.45 * climb;
+    rig.bodyPivot.rotation.x = 0.35 * climb;
+    const stride = walk < 1 ? Math.sin(t * 22) * 0.7 : 0;
+    rig.leftLegPivot.rotation.x = stride;
+    rig.rightLegPivot.rotation.x = -stride;
+    const pull = part(0.35, 0.55) - part(0.85, 1.05);
+    rig.leftArmPivot.rotation.x = -1.5 * pull;
+    rig.rightArmPivot.rotation.x = -1.5 * pull;
+    if (job.door) job.door.rotation.y = -1.15 * (part(0.4, 0.65) - part(1.3, CARJACK_DURATION));
+
+    if (job.occupied && !job.ejected && t >= 0.65) {
+      job.ejected = true;
+      this.emptied.add(v.id);
+      const driver = this.spawnEnemy('citizen', v.x + sideX * (v.halfWidth + 1.8), v.z + sideZ * (v.halfWidth + 1.8));
+      driver.vx = sideX * 9;
+      driver.vz = sideZ * 9;
+      driver.staggerTimer = 0.9;
+      driver.alertScore = 100;
+      driver.behaviorState = 'fleeing';
+      soundEngine.playCollision(0.35);
+      this.showBanner('¡Oye, mi carro!', 1.6);
+    }
+    if (t >= CARJACK_DURATION) this.enterVehicle(v);
+  }
+
+  private cancelCarjack() {
+    if (!this.carjack) return;
+    disposeDoor(this.carjack.door);
+    this.carjack = null;
+    const rig = this.playerRig;
+    rig.bodyPivot.position.y = 0;
+    rig.bodyPivot.rotation.set(0, 0, 0);
+    for (const limb of [rig.leftArmPivot, rig.rightArmPivot, rig.leftLegPivot, rig.rightLegPivot]) limb.rotation.x = 0;
+  }
+
+  private enterVehicle(v: VehicleEntity) {
+    this.cancelCarjack();
+    this.emptied.add(v.id);
+    this.activeVehicle = v;
+    this.playerRig.group.visible = false;
+    this.camDist = 7.8;
+    soundEngine.playEnterVehicle();
+    this.showBanner(`Conduciendo: ${v.name}`, 2.0);
+    if (v.type === 'police' && this.wanted < 2) {
+      this.raiseWanted(2);
+    }
+    this.pushHUD(true);
   }
 
   // =========================================================
@@ -1422,7 +1867,32 @@ export class NuevaLimaEngine {
   }
 
   private interactInteriorOrDoor() {
-    if (this.activeVehicle || this.freeCamera) return;
+    if (this.freeCamera) return;
+    if (this.metroRide) {
+      const east = this.world.metroTrain.position.x >= 262;
+      this.metroRide = false;
+      this.playerRig.group.visible = true;
+      this.px = east ? 374 : 150;
+      this.pz = -308;
+      this.py = groundHeightAt(this.px, this.pz);
+      this.pvx = this.pvy = this.pvz = 0;
+      this.showBanner(east ? 'Estación Este · Has bajado del tren urbano' : 'Estación Oeste · Has bajado del tren urbano', 3.0);
+      this.pushHUD(true);
+      return;
+    }
+    if (!this.activeVehicle && Math.abs(this.pz + 320) < 12 && Math.abs(this.px - this.world.metroTrain.position.x) < 17) {
+      this.metroRide = true;
+      this.playerRig.group.visible = false;
+      this.pvx = this.pvy = this.pvz = 0;
+      this.showBanner('Tren urbano · En viaje. Pulsa E para bajar en la próxima estación.', 3.5);
+      this.pushHUD(true);
+      return;
+    }
+    if (this.activeVehicle && Math.hypot(this.activeVehicle.x - 130, this.activeVehicle.z + 300) < 12) {
+      this.repairVehicleAtWorkshop();
+      return;
+    }
+    if (this.activeVehicle) return;
     for (const spot of this.world.interiorLootSpots) {
       if (spot.cooldown > 0) continue;
       if (Math.hypot(spot.x - this.px, spot.z - this.pz) < 2.6) {
@@ -1432,12 +1902,13 @@ export class NuevaLimaEngine {
           this.money = 0;
           this.health = this.maxHealth;
           this.armor = Math.min(this.maxArmor, this.armor + 50);
+          this.saveGameAtJato();
           spot.cooldown = 8;
           soundEngine.playPickup();
           this.pushNotification(
             deposited > 0
-              ? `Refugio: S/ ${deposited} guardados y salud restaurada`
-              : 'Refugio: Salud y chaleco restaurados',
+              ? `JATO: partida guardada, S/ ${deposited} depositados y salud restaurada`
+              : 'JATO: partida guardada, salud y chaleco restaurados',
             'success'
           );
         } else {
@@ -1450,7 +1921,7 @@ export class NuevaLimaEngine {
             'warning'
           );
           if (spot.wantedIncrease > 0) {
-            this.raiseWanted(Math.min(5, Math.max(this.wanted, spot.wantedIncrease)));
+            this.raiseWanted(Math.min(6, Math.max(this.wanted, spot.wantedIncrease)));
           }
         }
         this.pushHUD(true);
@@ -1478,7 +1949,7 @@ export class NuevaLimaEngine {
     const lookZ = -Math.cos(this.camYaw) * Math.cos(this.camPitch);
 
     let bestEnemy: EnemyEntity | null = null;
-    let bestScore = 0.88;
+    let bestScore = 0.99;
 
     for (const e of this.enemies) {
       const dx = e.x - this.camera.position.x;
@@ -1511,12 +1982,20 @@ export class NuevaLimaEngine {
   }
 
   private tryFireWeapon() {
-    if (this.fireCooldown > 0 || this.isReloading || this.isSwimming || this.freeCamera || this.weaponWheelOpen || this.supplyMenuOpen || this.pauseMenuOpen || this.cinematicActive) return;
+    if (this.carjack || this.fireCooldown > 0 || this.isReloading || this.isSwimming || this.freeCamera || this.weaponWheelOpen || this.supplyMenuOpen || this.pauseMenuOpen || this.cinematicActive) return;
     const spec = WEAPONS_BY_ID[this.currentWeaponId];
     const ws = this.weapons.find((w) => w.id === this.currentWeaponId)!;
     this.weaponHudTimer = 3.8;
 
     if (this.activeVehicle && !spec.driveByAllowed) {
+      const usable = (['uzi', 'pistol'] as WeaponId[]).find((id) => {
+        const w = this.weapons.find((x) => x.id === id);
+        return w && w.ammoInMag + w.reserveAmmo > 0;
+      });
+      if (usable) {
+        this.selectWeapon(usable);
+        this.showBanner(`Desde el vehículo: ${WEAPONS_BY_ID[usable].shortName}`, 1.6);
+      }
       return;
     }
 
@@ -1536,6 +2015,9 @@ export class NuevaLimaEngine {
     ws.ammoInMag--;
     this.fireCooldown = 1 / spec.fireRate;
     this.recoilOffset = Math.min(0.42, this.recoilOffset + spec.recoilKick);
+    if (!this.activeVehicle) {
+      this.camPitch = THREE.MathUtils.clamp(this.camPitch - spec.recoilKick * (this.isAiming ? 0.045 : 0.07), -0.52, 1.12);
+    }
     this.crosshairSpread = Math.min(26, this.crosshairSpread + spec.recoilKick * 95);
     this.camShake = Math.max(
       this.camShake,
@@ -1555,14 +2037,16 @@ export class NuevaLimaEngine {
     const shoulderSign = this.shoulderSide === 'right' ? 1 : -1;
     const rightX = Math.cos(this.camYaw) * shoulderSign;
     const rightZ = -Math.sin(this.camYaw) * shoulderSign;
-    const spawnX = (this.activeVehicle ? this.activeVehicle.x : this.px) + forwardX * 0.65 + rightX * (this.activeVehicle ? 0 : 0.22);
-    const spawnY = (this.activeVehicle ? this.activeVehicle.y : this.py) + (this.activeVehicle ? 1.05 : this.inCover ? 0.96 : 1.38);
-    const spawnZ = (this.activeVehicle ? this.activeVehicle.z : this.pz) + forwardZ * 0.65 + rightZ * (this.activeVehicle ? 0 : 0.22);
+    const muzzle = this.activeVehicle ? this.activeVehicle.halfWidth + 0.5 : 0.65;
+    const spawnX = (this.activeVehicle ? this.activeVehicle.x : this.px) + forwardX * muzzle + rightX * (this.activeVehicle ? 0 : 0.22);
+    const spawnY = (this.activeVehicle ? this.activeVehicle.y : this.py) + (this.activeVehicle ? 1.7 : this.inCover ? 0.96 : 1.38);
+    const spawnZ = (this.activeVehicle ? this.activeVehicle.z : this.pz) + forwardZ * muzzle + rightZ * (this.activeVehicle ? 0 : 0.22);
 
     const baseDir = _vec3A.set(aimPoint.x - spawnX, aimPoint.y - spawnY, aimPoint.z - spawnZ).normalize();
     const baseYaw = Math.atan2(baseDir.x, baseDir.z);
     const basePitch = Math.asin(THREE.MathUtils.clamp(baseDir.y, -0.98, 0.98));
-    const effectiveSpread = this.isAiming ? spec.spread * 0.4 : spec.spread;
+    // La escopeta conserva su abanico; el resto es casi exacto al apuntar
+    const effectiveSpread = spec.spread * (spec.pellets > 1 ? (this.isAiming ? 0.36 : 1) : this.isAiming ? 0.075 : 0.38);
 
     if (spec.fireMode === 'throw') {
       const dirX = Math.sin(baseYaw) * Math.cos(basePitch);
@@ -1659,7 +2143,10 @@ export class NuevaLimaEngine {
     this.camera.getWorldDirection(camDir);
 
     let bestT = maxRange;
-    const minT = this.activeVehicle ? 3.2 : 1.6;
+    // Empezar a buscar por delante del jugador, nunca entre la cámara y él
+    const minT = this.activeVehicle
+      ? this.camDist + this.activeVehicle.halfWidth + 1
+      : Math.max(1.6, Math.hypot(camPos.x - this.px, camPos.z - this.pz) + 0.6);
 
     // 1. Ray vs Enemy 1.80 m human hitboxes
     for (const e of this.enemies) {
@@ -1709,7 +2196,7 @@ export class NuevaLimaEngine {
     }
 
     // 4. March against Terrain, Buildings & World Colliders
-    for (let t = minT; t <= bestT; t += 2.5) {
+    for (let t = minT; t <= bestT; t += 0.4) {
       const rx = camPos.x + camDir.x * t;
       const ry = camPos.y + camDir.y * t;
       const rz = camPos.z + camDir.z * t;
@@ -1720,7 +2207,9 @@ export class NuevaLimaEngine {
       let hitSolid = false;
       for (const b of LIMA_BUILDINGS) {
         const baseY = b.baseY ?? 0;
-        if (ry >= baseY && ry <= baseY + b.h && Math.abs(rx - b.x) < b.w / 2 && Math.abs(rz - b.z) < b.d / 2) {
+        const footprintW = b.style === 'modern' ? b.w * 0.9 : b.w;
+        const footprintD = b.style === 'modern' ? b.d * 0.9 : b.d;
+        if (ry >= baseY && ry <= baseY + b.h && Math.abs(rx - b.x) < footprintW / 2 && Math.abs(rz - b.z) < footprintD / 2) {
           bestT = t;
           hitSolid = true;
           break;
@@ -1770,7 +2259,7 @@ export class NuevaLimaEngine {
 
   private raiseWanted(targetStars: number) {
     if (targetStars > this.wanted) {
-      this.wanted = Math.min(5, targetStars);
+      this.wanted = Math.min(6, targetStars);
       this.wantedCooldown = 0;
       this.showBanner(getWantedTierLabel(this.wanted), 2.2);
     }
@@ -1799,8 +2288,10 @@ export class NuevaLimaEngine {
     for (const b of LIMA_BUILDINGS) {
       const baseY = b.baseY ?? 0;
       if (y >= baseY + b.h || y + entityHeight <= baseY) continue;
-      const hw = b.w / 2 + radius;
-      const hd = b.d / 2 + radius;
+      const footprintW = b.style === 'modern' ? b.w * 0.9 : b.w;
+      const footprintD = b.style === 'modern' ? b.d * 0.9 : b.d;
+      const hw = footprintW / 2 + radius;
+      const hd = footprintD / 2 + radius;
       const dx = nx - b.x;
       const dz = nz - b.z;
       if (Math.abs(dx) < hw && Math.abs(dz) < hd) {
@@ -1881,7 +2372,7 @@ export class NuevaLimaEngine {
         else nz += dz > 0 ? oz : -oz;
       }
     }
-    return [THREE.MathUtils.clamp(nx, -640, 492), THREE.MathUtils.clamp(nz, -890, 430)];
+    return [THREE.MathUtils.clamp(nx, -640, HILLS_MAX_X - 12), THREE.MathUtils.clamp(nz, -890, 430)];
   }
 
   private hasLineOfSight(ax: number, az: number, bx: number, bz: number): boolean {
@@ -1891,7 +2382,9 @@ export class NuevaLimaEngine {
       const sx = ax + (bx - ax) * t;
       const sz = az + (bz - az) * t;
       for (const b of LIMA_BUILDINGS) {
-        if (Math.abs(sx - b.x) < b.w * 0.48 && Math.abs(sz - b.z) < b.d * 0.48) {
+        const footprintW = b.style === 'modern' ? b.w * 0.9 : b.w;
+        const footprintD = b.style === 'modern' ? b.d * 0.9 : b.d;
+        if (Math.abs(sx - b.x) < footprintW * 0.48 && Math.abs(sz - b.z) < footprintD * 0.48) {
           return false;
         }
       }
@@ -1976,8 +2469,8 @@ export class NuevaLimaEngine {
       this.kills++;
       this.score += e.kind === 'suat' ? 300 : e.kind === 'gang' || e.kind === 'police' ? 150 : 25;
       this.money += e.kind === 'suat' ? 220 : e.kind === 'gang' || e.kind === 'police' ? 110 : 35;
-      if (this.wanted < 5 && (e.kind === 'police' || e.kind === 'suat')) {
-        this.raiseWanted(Math.min(5, this.wanted + 1));
+      if (this.wanted < 6 && (e.kind === 'police' || e.kind === 'suat')) {
+        this.raiseWanted(Math.min(6, this.wanted + 1));
       }
       if (e.kind === 'gang' && this.mission?.type === 'eliminate' && this.mission.remainingTargets > 0) {
         this.mission.remainingTargets = Math.max(0, this.mission.remainingTargets - 1);
@@ -2051,13 +2544,30 @@ export class NuevaLimaEngine {
   }
 
   private completeMission() {
-    if (!this.mission) return;
+    if (!this.mission || this.missionCinematic) return;
+    const completedMission = { ...this.mission };
     soundEngine.playMissionComplete();
-    this.money += this.mission.reward;
-    this.score += this.mission.reward * 2;
+    this.money += completedMission.reward;
+    this.score += completedMission.reward * 2;
     this.missionsCompleted++;
-    this.showBanner(`Misión Completada: +S/ ${this.mission.reward}`, 3.0);
-    this.spawnNextMission();
+    if (completedMission.type === 'home') {
+      this.health = this.maxHealth;
+      this.armor = this.maxArmor;
+      this.saveGameAtJato();
+    }
+    // Hold the next mission until the story sequence has played.
+    this.completedMissionForCutscene = completedMission;
+    this.missionCinematic = true;
+    this.cinematicActive = true;
+    this.cinematicElapsed = 0;
+    this.cinematicCaption = 'CAPÍTULO · LA RECUPERACIÓN DEL IMPERIO';
+    this.isMouseFiring = false;
+    this.isAiming = false;
+    this.isAimToggle = false;
+    this.pvx = this.pvy = this.pvz = 0;
+    if (this.activeVehicle) this.activeVehicle.speed = 0;
+    if (document.pointerLockElement === this.renderer.domElement) document.exitPointerLock?.();
+    this.pushHUD(true);
   }
 
   private spawnParticles(x: number, y: number, z: number, colorHex: number, count: number) {
@@ -2095,6 +2605,9 @@ export class NuevaLimaEngine {
     }
     this.updateParticles(dt);
 
+    this.followSun();
+    this.cullDistant();
+    this.adaptQuality(dt);
     this.renderer.render(this.scene, this.camera);
     this.pushHUD(false);
 
@@ -2105,6 +2618,42 @@ export class NuevaLimaEngine {
     }
   };
 
+  /** Vehículos y personas lejanos no se dibujan: la neblina ya casi los oculta. */
+  private cullDistant() {
+    const { x, z } = this.camera.position;
+    for (const list of [this.vehicles, this.enemies]) {
+      for (const o of list) o.mesh.visible = Math.abs(o.x - x) < 240 && Math.abs(o.z - z) < 240;
+    }
+  }
+
+  private followSun() {
+    // Redondeado para que las sombras no tiemblen al moverse
+    const focus = this.started && !this.cinematicActive && !this.freeCamera
+      ? _vec3A.set(this.px, this.py, this.pz)
+      : _vec3A.copy(this.camera.position).setY(0);
+    focus.set(Math.round(focus.x / 4) * 4, Math.round(focus.y / 4) * 4, Math.round(focus.z / 4) * 4);
+    this.dirLight.target.position.copy(focus);
+    this.dirLight.position.copy(focus).add(this.sunOffset);
+  }
+
+  /** Baja la resolución si el equipo no da abasto y la recupera cuando puede. */
+  private adaptQuality(dt: number) {
+    if (this.isSoftwareGl || dt <= 0) return;
+    this.frameAvg += (dt - this.frameAvg) * 0.05;
+    this.qualityTimer += dt;
+    if (this.qualityTimer < 3) return;
+    this.qualityTimer = 0;
+    const max = Math.min(window.devicePixelRatio || 1, 1.5);
+    const current = this.renderer.getPixelRatio();
+    let next = current;
+    if (this.frameAvg > 1 / 45) next = Math.max(Math.min(0.75, max), current - 0.15);
+    else if (this.frameAvg < 1 / 57) next = Math.min(max, current + 0.1);
+    if (next !== current) {
+      this.renderer.setPixelRatio(next);
+      this.onResize();
+    }
+  }
+
   private afterDraw(cb: () => void) {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -2113,13 +2662,13 @@ export class NuevaLimaEngine {
       if (this.disposed) return;
       const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
       if (state === gl.UNSIGNALED) {
-        this.frameId = window.setTimeout(poll, 5);
+        this.timeoutId = window.setTimeout(poll, 5);
       } else {
         if (sync) gl.deleteSync(sync);
-        this.frameId = window.setTimeout(cb, 80);
+        this.timeoutId = window.setTimeout(cb, 33);
       }
     };
-    this.frameId = window.setTimeout(poll, 5);
+    this.timeoutId = window.setTimeout(poll, 5);
   }
 
   private updatePreviewCamera(dt: number) {
@@ -2136,6 +2685,11 @@ export class NuevaLimaEngine {
     this.textures.ocean.offset.y = elapsed * 0.03;
 
     this.world.lighthouseTop.rotation.y += dt * 1.4;
+    // Tren automático entre las estaciones Oeste y Centro, con desaceleración suave en terminales.
+    this.world.metroTrain.position.x = 262 + Math.sin(elapsed * 0.12) * 108;
+    this.world.metroTrain.position.y = 8.0;
+    this.world.metroTrain.position.z = -320;
+    this.world.metroTrain.rotation.y = Math.cos(elapsed * 0.19) >= 0 ? 0 : Math.PI;
 
     if (this.missionBeacon) {
       this.missionBeacon.rotation.y += dt * 2.4;
@@ -2227,45 +2781,81 @@ export class NuevaLimaEngine {
   private updateOpeningCinematic(dt: number) {
     this.cinematicElapsed += dt;
     const t = this.cinematicElapsed;
+    const lerp = THREE.MathUtils.lerp;
+    const part = (from: number, to: number) => THREE.MathUtils.clamp((t - from) / (to - from), 0, 1);
+    const cam = this.camera.position;
+    if (!this.airliner) {
+      this.airliner = createAirliner();
+      this.scene.add(this.airliner);
+    }
+    const plane = this.airliner;
+    const rig = this.playerRig.group;
 
-    if (t < 3.2) {
-      const a = THREE.MathUtils.clamp(t / 3.2, 0, 1);
-      this.cinematicCaption = 'Costa Verde y Acantilados · Lima Metropolitana 2026';
-      this.camera.position.set(
-        THREE.MathUtils.lerp(-382, -310, a),
-        THREE.MathUtils.lerp(44, 24, a),
-        THREE.MathUtils.lerp(135, -35, a)
-      );
-      this.camera.lookAt(-210, 4, -35);
-    } else if (t < 6.4) {
-      const a = THREE.MathUtils.clamp((t - 3.2) / 3.2, 0, 1);
-      this.cinematicCaption = 'Vía Expresa, Metropolitano y Metro L1/L2 · Tráfico Mixto';
-      this.camera.position.set(
-        THREE.MathUtils.lerp(16, 22, a),
-        THREE.MathUtils.lerp(19, 13, a),
-        THREE.MathUtils.lerp(-185, -15, a)
-      );
-      this.camera.lookAt(0, 3.2, -95);
-    } else if (t < 9.5) {
-      const a = THREE.MathUtils.clamp((t - 6.4) / 3.1, 0, 1);
+    if (t < 5) {
+      // Vuelo sobre el Pacífico
+      const a = part(0, 5);
+      this.cinematicCaption = 'Después de escapar a España, Diego vuelve a su país.';
+      // Aproximación aérea alta desde el Pacífico hasta el eje de pista; supera los edificios.
+      plane.position.set(lerp(-640, -130, a), 190, lerp(80, -1000, a));
+      plane.rotation.set(0.02, THREE.MathUtils.lerp(2.65, 0, a), Math.sin(t) * 0.025);
+      cam.set(plane.position.x - 42, 207, plane.position.z + 28);
+      this.camera.lookAt(plane.position.x + 8, 184, plane.position.z - 12);
+    } else if (t < 10) {
+      // Aterrizaje en el aeropuerto
+      const a = part(5, 10);
+      this.cinematicCaption = 'Vuelo Madrid – Lima · Aeropuerto Jorge Chávez';
+      const touch = THREE.MathUtils.smoothstep(a, 0, 0.72);
+      // Aproximación alineada con la pista del aeropuerto; el avión no cruza edificios.
+      plane.position.set(-130, lerp(34, 3.2, touch), lerp(-1000, -850, a));
+      plane.rotation.set(lerp(-0.045, 0, touch), 0, 0);
+      cam.set(-188, 17, -860);
+      this.camera.lookAt(plane.position.x, plane.position.y, plane.position.z);
+    } else if (t < 15) {
+      // Diego sale del terminal
+      const a = part(10, 15);
+      this.cinematicCaption = 'Diego: «Pensé que nunca volvería a ver Lima».';
+      plane.position.set(-130, 3.2, -850);
+      const z = lerp(-710, -700, a);
+      rig.visible = true;
+      rig.position.set(-130, groundHeightAt(-130, z), z);
+      rig.rotation.y = 0;
+      this.playerRig.bodyPivot.position.y = Math.abs(Math.sin(t * 6)) * 0.05;
+      cam.set(lerp(-127.5, -128.5, a), 1.9, z + lerp(5.5, 3.2, a));
+      this.camera.lookAt(-130, 1.35, z);
+    } else if (t < PROLOGUE_DURATION - 3) {
+      const a = part(15, 18);
+      this.cinematicCaption = 'Diego: «Esta vez no voy a huir. Vengo a recuperar lo mío».';
+      rig.position.set(this.px, this.py, this.pz);
+      cam.set(lerp(16, 22, a), lerp(26, 15, a), lerp(-185, -40, a));
+      this.camera.lookAt(0, 3.2, -60);
+    } else if (t < PROLOGUE_DURATION) {
+      const a = part(PROLOGUE_DURATION - 3, PROLOGUE_DURATION);
       const ease = a * a * (3 - 2 * a);
-      this.cinematicCaption = 'Parque Kennedy, Miraflores · Toma el control en las calles';
-      const endX = this.px + Math.sin(this.camYaw) * this.camDist;
-      const endY = this.py + 1.48 + Math.sin(this.camPitch) * this.camDist;
-      const endZ = this.pz + Math.cos(this.camYaw) * this.camDist;
-      this.camera.position.set(
-        THREE.MathUtils.lerp(96, endX, ease),
-        THREE.MathUtils.lerp(18, endY, ease),
-        THREE.MathUtils.lerp(88, endZ, ease)
+      this.cinematicCaption = 'Parque Kennedy, Miraflores · Diego está de regreso';
+      rig.position.set(this.px, this.py, this.pz);
+      rig.rotation.y = this.pAngle;
+      cam.set(
+        lerp(96, this.px + Math.sin(this.camYaw) * this.camDist, ease),
+        lerp(18, this.py + 1.48 + Math.sin(this.camPitch) * this.camDist, ease),
+        lerp(88, this.pz + Math.cos(this.camYaw) * this.camDist, ease)
       );
-      this.camera.lookAt(
-        THREE.MathUtils.lerp(65, this.px, ease),
-        THREE.MathUtils.lerp(4, this.py + 1.48, ease),
-        THREE.MathUtils.lerp(0, this.pz, ease)
-      );
+      this.camera.lookAt(lerp(65, this.px, ease), lerp(4, this.py + 1.48, ease), lerp(0, this.pz, ease));
     } else {
       this.skipCinematic();
     }
+    this.scene.getObjectByName('sky')?.position.set(cam.x, 0, cam.z);
+    this.pushHUD(false);
+  }
+
+  private endPrologue() {
+    if (this.airliner) {
+      this.scene.remove(this.airliner);
+      this.airliner = null;
+    }
+    this.playerRig.group.visible = true;
+    this.playerRig.group.position.set(this.px, this.py, this.pz);
+    this.playerRig.group.rotation.y = this.pAngle;
+    this.playerRig.bodyPivot.position.y = 0;
   }
 
   private updateGame(dt: number, elapsed: number) {
@@ -2281,10 +2871,21 @@ export class NuevaLimaEngine {
       this.applyWeatherVisuals(this.weather);
     }
 
-    // Opening Cinematic flyover mode
+    // Story cinematics freeze gameplay but leave the city traffic alive in the background.
     if (this.cinematicActive) {
       this.updateTrafficAI(dt, elapsed);
-      this.updateOpeningCinematic(dt);
+      if (this.missionCinematic) this.updateMissionCinematic(dt);
+      else this.updateOpeningCinematic(dt);
+      return;
+    }
+
+    if (this.metroRide) {
+      this.px = this.world.metroTrain.position.x;
+      this.py = 9.2;
+      this.pz = -320;
+      this.pvx = this.pvy = this.pvz = 0;
+      this.playerRig.group.visible = false;
+      this.updateCamera(dt);
       return;
     }
 
@@ -2343,7 +2944,9 @@ export class NuevaLimaEngine {
       if (this.isMouseFiring && WEAPONS_BY_ID[this.currentWeaponId].fireMode === 'auto') {
         this.tryFireWeapon();
       }
-      if (!this.activeVehicle) {
+      if (this.carjack) {
+        this.updateCarjack(simDt);
+      } else if (!this.activeVehicle) {
         this.updatePlayerOnFoot(simDt, elapsed);
       } else {
         this.updatePlayerDriving(simDt);
@@ -2439,7 +3042,7 @@ export class NuevaLimaEngine {
     const camPos = this.camera.position;
     const camDir = _vec3A;
     this.camera.getWorldDirection(camDir);
-    const minT = this.activeVehicle ? 3.2 : 1.6;
+    const minT = this.activeVehicle ? this.camDist + this.activeVehicle.halfWidth + 1 : 1.6;
     const maxT = WEAPONS_BY_ID[this.currentWeaponId].range;
     let foundHostile = false;
     let targetLabel: string | null = null;
@@ -2748,28 +3351,41 @@ export class NuevaLimaEngine {
     const effectiveAccel = boosting ? v.accel * 1.7 : v.accel;
 
     if (throttle !== 0) {
-      v.speed += throttle * effectiveAccel * dt;
+      // S frena primero mientras avanzas; solo entra la marcha atrás al casi detenerse.
+      const brakingAgainstMotion = Math.abs(v.speed) > 1.5 && Math.sign(throttle) !== Math.sign(v.speed);
+      if (brakingAgainstMotion) {
+        v.speed = THREE.MathUtils.damp(v.speed, 0, (handbrake ? 8.5 : 5.8) * surface.gripMult, dt);
+      } else {
+        v.speed += throttle * effectiveAccel * (throttle < 0 ? 0.68 : 1) * dt;
+      }
     } else {
-      v.speed = THREE.MathUtils.damp(v.speed, 0, 2.2 * surface.drag, dt);
+      v.speed = THREE.MathUtils.damp(v.speed, 0, 2.7 * surface.drag, dt);
     }
     if (handbrake) {
-      v.speed = THREE.MathUtils.damp(v.speed, 0, 2.8, dt);
+      v.speed = THREE.MathUtils.damp(v.speed, 0, 1.15, dt);
     }
-    v.speed = THREE.MathUtils.clamp(v.speed, -v.maxSpeed * 0.45, effectiveMax);
+    v.speed = THREE.MathUtils.clamp(v.speed, -v.maxSpeed * 0.42, effectiveMax);
 
-    this.isDrifting = (handbrake || surface.gripMult < 0.78) && Math.abs(v.speed) > 9.5 && Math.abs(steer) > 0;
-    const turnMult = this.isDrifting ? 1.48 : 1.0;
-    const speedFactor = Math.min(1, Math.abs(v.speed) / 8);
+    this.isDrifting =
+      (handbrake && Math.abs(v.speed) > 7 && Math.abs(steer) > 0.12) ||
+      (surface.gripMult < 0.78 && Math.abs(v.speed) > 11 && Math.abs(steer) > 0.12);
+    const turnMult = this.isDrifting ? 1.62 : 1.0;
+    const speedFactor = Math.min(1, Math.abs(v.speed) / 7);
     if (Math.abs(v.speed) > 0.5) {
       v.angle += steer * v.handling * turnMult * speedFactor * (v.speed >= 0 ? 1 : -1) * dt;
     }
 
     const fwdX = Math.sin(v.angle);
     const fwdZ = Math.cos(v.angle);
-    const baseGrip = this.isDrifting ? 4.2 : 11.5;
-    const grip = baseGrip * surface.gripMult;
+    // Menos agarre lateral con freno de mano: conserva inercia y permite corregir el derrape.
+    const baseGrip = this.isDrifting ? 2.35 : 9.6;
+    const grip = baseGrip * surface.gripMult * (handbrake ? 0.82 : 1);
     v.vx = THREE.MathUtils.damp(v.vx, fwdX * v.speed, grip, dt);
     v.vz = THREE.MathUtils.damp(v.vz, fwdZ * v.speed, grip, dt);
+    v.rollVisual = THREE.MathUtils.damp(v.rollVisual, this.isDrifting ? -steer * 0.16 : -steer * 0.035, 7, dt);
+    if (this.isDrifting && Math.random() < 0.72) {
+      this.spawnParticles(v.x - fwdX * v.halfLength * 0.7, v.y + 0.2, v.z - fwdZ * v.halfLength * 0.7, 0xe2e8f0, 2);
+    }
 
     if (surface.particleColor !== null && Math.abs(v.speed) > 10 && Math.random() < (surface.drag > 1.2 ? 0.55 : 0.28)) {
       this.spawnParticles(v.x - fwdX * v.halfLength, v.y + 0.22, v.z - fwdZ * v.halfLength, surface.particleColor, 1);
@@ -2813,9 +3429,11 @@ export class NuevaLimaEngine {
     }
 
     const floorY = groundHeightAt(v.x, v.z);
+    // Pegado al suelo al bajar pendientes
+    const hugging = v.vy <= 0 && v.y - floorY < 0.5;
     v.vy -= 24 * dt;
     v.y += v.vy * dt;
-    if (v.y <= floorY) {
+    if (v.y <= floorY || hugging) {
       v.y = floorY;
       v.vy = 0;
     }
@@ -2842,7 +3460,7 @@ export class NuevaLimaEngine {
     for (const sb of SPEED_BUMPS) {
       if (Math.abs(v.x - sb.x) < 12 && Math.abs(v.z - sb.z) < 1.2 && Math.abs(v.speed) > 9) {
         v.pitchVisual = -0.12;
-        v.vy = Math.max(v.vy, Math.min(5, Math.abs(v.speed) * 0.12));
+        v.vy = Math.max(v.vy, Math.min(2, Math.abs(v.speed) * 0.08));
       }
     }
 
@@ -2857,7 +3475,7 @@ export class NuevaLimaEngine {
 
     v.mesh.position.set(v.x, v.y, v.z);
     v.mesh.rotation.y = v.angle;
-    v.chassisGroup.rotation.x = v.pitchVisual;
+    v.chassisGroup.rotation.x = v.pitchVisual + this.slopePitch(v);
     v.chassisGroup.rotation.z = v.rollVisual;
     v.frontWheelPivots.forEach((p) => (p.rotation.y = v.steerVisual));
     v.wheels.forEach((w) => (w.rotation.x += v.speed * dt * 1.6));
@@ -2870,6 +3488,13 @@ export class NuevaLimaEngine {
     if (this.edgeTurnDir !== 0 && document.pointerLockElement !== this.renderer.domElement) {
       this.camYaw += this.edgeTurnDir * dt * 2.1;
     }
+  }
+
+  private slopePitch(v: VehicleEntity): number {
+    const dx = Math.sin(v.angle) * v.halfLength;
+    const dz = Math.cos(v.angle) * v.halfLength;
+    const rise = groundHeightAt(v.x + dx, v.z + dz) - groundHeightAt(v.x - dx, v.z - dz);
+    return -THREE.MathUtils.clamp(Math.atan2(rise, v.halfLength * 2), -0.35, 0.35);
   }
 
   private updateTrafficAI(dt: number, elapsed: number) {
@@ -2888,21 +3513,46 @@ export class NuevaLimaEngine {
     }
 
     for (const v of this.vehicles) {
-      if (v === this.activeVehicle || v.isDestroyed) continue;
+      if (v === this.activeVehicle || v === this.carjack?.vehicle || v.isDestroyed) continue;
+
+      if (this.emptied.has(v.id) && !(v.isPoliceChaser && this.wanted > 0)) {
+        v.speed = 0;
+        v.y = groundHeightAt(v.x, v.z);
+        v.mesh.position.set(v.x, v.y, v.z);
+        continue;
+      }
 
       if (v.isPoliceChaser && this.wanted > 0) {
-        const dx = this.px - v.x;
-        const dz = this.pz - v.z;
-        const dist = Math.hypot(dx, dz);
-        const targetAng = Math.atan2(dx, dz);
-        let diff = targetAng - v.angle;
+        // Persecución por la red vial: la patrulla sigue calles y cruces en vez
+        // de apuntar en línea recta contra fachadas, plazas o manzanas.
+        let chaseRoute = this.routes.get(v.id);
+        if (!chaseRoute) {
+          chaseRoute = nearestRoute(v.x, v.z, v.angle, false);
+          this.routes.set(v.id, chaseRoute);
+        }
+        let chaseGuide = steer(chaseRoute, v.x, v.z);
+        if (chaseGuide.lost) {
+          chaseRoute = nearestRoute(v.x, v.z, v.angle, false);
+          this.routes.set(v.id, chaseRoute);
+          chaseGuide = steer(chaseRoute, v.x, v.z);
+        }
+        const dist = Math.hypot(this.px - v.x, this.pz - v.z);
+        let chaseHeading = chaseGuide.heading;
+        // Solo en proximidad y con línea de visión permite cerrar el último tramo.
+        if (dist < 24 && this.hasLineOfSight(v.x, v.z, this.px, this.pz)) {
+          chaseHeading = Math.atan2(this.px - v.x, this.pz - v.z);
+        }
+        v.aiTargetAngle = chaseHeading;
+        let diff = chaseHeading - v.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        v.angle += THREE.MathUtils.clamp(diff, -1, 1) * 2.4 * dt;
-        v.speed = dist > 16 ? v.maxSpeed * 0.85 : 0;
+        const turnRate = chaseGuide.turning ? 1.65 : 2.15;
+        v.angle += THREE.MathUtils.clamp(diff * 2.2, -turnRate, turnRate) * dt;
+        const chaseSpeed = dist > 75 ? v.maxSpeed * 0.9 : dist > 24 ? v.maxSpeed * 0.78 : dist > 10 ? v.maxSpeed * 0.52 : 4;
+        v.speed = THREE.MathUtils.damp(v.speed, chaseSpeed, 2.8, dt);
 
         if (v.sirenRed && v.sirenBlue && v.sirenLight) {
-          const flash = Math.sin(elapsed * 16) > 0;
+          const flash = Math.sin(elapsed * 16 + v.id) > 0;
           v.sirenRed.visible = flash;
           v.sirenBlue.visible = !flash;
           v.sirenLight.color.setHex(flash ? 0xef4444 : 0x3b82f6);
@@ -2911,57 +3561,42 @@ export class NuevaLimaEngine {
       } else {
         if (v.sirenLight) v.sirenLight.intensity = 0;
 
-        // Roadwork Detour Check (vehicles slow and steer cleanly around roadwork barriers)
-        let nearRoadwork = false;
-        for (const rw of ROADWORK_ZONES) {
-          const dRw = Math.hypot(rw.x - v.x, rw.z - v.z);
-          if (dRw < rw.radius + 14) {
-            nearRoadwork = true;
-            const awayAng = Math.atan2(v.x - rw.x, v.z - rw.z);
-            v.aiTargetAngle = awayAng + 0.5;
-            break;
-          }
+        const isBus = v.type === 'metropolitano';
+        let route = this.routes.get(v.id);
+        if (!route) {
+          route = nearestRoute(v.x, v.z, v.angle, isBus);
+          this.routes.set(v.id, route);
         }
+        let guide = steer(route, v.x, v.z);
+        if (guide.lost) {
+          Object.assign(route, nearestRoute(v.x, v.z, v.angle, isBus));
+          guide = steer(route, v.x, v.z);
+        }
+        v.aiTargetAngle = guide.heading;
 
-        if (v.type === 'metropolitano') {
-          const nearStation = Math.abs(v.z + 125) < 7 || Math.abs(v.z - 115) < 7;
-          if (v.z > 240) v.aiTargetAngle = Math.PI;
-          else if (v.z < -240) v.aiTargetAngle = 0;
-          const targetZDir = Math.abs(v.aiTargetAngle) < Math.PI / 2 ? 1 : -1;
-          v.aiTargetAngle = targetZDir > 0 ? 0 : Math.PI;
-          v.x = THREE.MathUtils.damp(v.x, 0, 4, dt);
-          const brtCruise = nearStation ? 5 : 18;
-          v.speed = THREE.MathUtils.damp(v.speed, brtCruise, 3.5, dt);
-        } else {
-          v.aiTimer -= dt;
-          if (v.aiTimer <= 0) {
-            v.aiTimer =
-              v.type === 'combi' || v.type === 'mototaxi' || v.type === 'delivery'
-                ? 1.2 + Math.random() * 1.4
-                : 2.6 + Math.random() * 2.8;
-            const turnChoice = Math.random();
-            if ((v.type === 'combi' || v.type === 'mototaxi' || v.type === 'delivery') && turnChoice < 0.42) {
-              v.aiTargetAngle = v.angle + (Math.random() > 0.5 ? 0.32 : -0.32);
-            } else if (turnChoice < 0.28) {
-              v.aiTargetAngle = v.angle + (Math.random() > 0.5 ? Math.PI / 2 : -Math.PI / 2);
-            }
-          }
-          const baseCruise =
-            v.type === 'delivery' || v.type === 'moto'
-              ? 20
-              : v.type === 'combi'
-              ? 16
-              : v.type === 'mototaxi'
-              ? 13
-              : 15;
-          const desiredSpeed = nearRoadwork ? 8 : baseCruise * congestionMult;
-          v.speed = THREE.MathUtils.damp(v.speed, desiredSpeed, 3, dt);
-        }
+        const cruise = isBus
+          ? Math.abs(v.z + 125) < 7 || Math.abs(v.z - 115) < 7 ? 5 : 17
+          : (v.type === 'delivery' || v.type === 'moto' ? 18 : v.type === 'mototaxi' ? 12 : 15) * congestionMult;
+        let desiredSpeed = guide.turning ? Math.min(cruise, 7) : cruise;
+
+        // Frenar si hay otro vehículo delante en el mismo carril
+        const fx = Math.sin(v.angle);
+        const fz = Math.cos(v.angle);
+        const blocked = this.vehicles.some((o) => {
+          if (o === v) return false;
+          const ahead = (o.x - v.x) * fx + (o.z - v.z) * fz;
+          const side = Math.abs((o.x - v.x) * fz - (o.z - v.z) * fx);
+          return ahead > 0 && ahead < v.halfLength + o.halfLength + 5 && side < v.halfWidth + o.halfWidth;
+        });
+        // Tras esperar demasiado, avanza despacio para no formar un nudo
+        route.waiting = blocked ? route.waiting + dt : 0;
+        if (blocked) desiredSpeed = route.waiting > 4 ? 3 : 0;
+        v.speed = THREE.MathUtils.damp(v.speed, desiredSpeed, 3.5, dt);
 
         let diff = v.aiTargetAngle - v.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        v.angle += THREE.MathUtils.clamp(diff, -1, 1) * 1.8 * dt;
+        v.angle += THREE.MathUtils.clamp(diff * 2.5, -3, 3) * dt;
       }
 
       v.vx = Math.sin(v.angle) * v.speed;
@@ -2970,18 +3605,25 @@ export class NuevaLimaEngine {
       const nextZ = v.z + v.vz * dt;
       const [rx, rz] = this.resolveBuildingCollision(nextX, v.y, nextZ, v.halfWidth + 0.35);
       const aheadWater = waterSurfaceAt(rx, rz);
-      if (Math.hypot(rx - nextX, rz - nextZ) > 0.25 || (aheadWater !== null && groundHeightAt(rx, rz) < aheadWater - 1.2)) {
-        v.aiTargetAngle += Math.PI * 0.75;
-        v.speed *= 0.4;
-      } else {
+      const inWater = aheadWater !== null && groundHeightAt(rx, rz) < aheadWater - 1.2;
+      const pushed = Math.hypot(rx - nextX, rz - nextZ) > 0.05;
+      if (!inWater) {
         v.x = rx;
         v.z = rz;
+      }
+      const route = this.routes.get(v.id);
+      if (route) {
+        route.stuck = pushed || inWater ? route.stuck + dt : Math.max(0, route.stuck - dt);
+        if (route.stuck > 2.5) {
+          reverseRoute(route);
+          route.stuck = 0;
+        }
       }
       v.y = groundHeightAt(v.x, v.z);
       v.pitchVisual = THREE.MathUtils.damp(v.pitchVisual, 0, 8, dt);
       v.mesh.position.set(v.x, v.y, v.z);
       v.mesh.rotation.y = v.angle;
-      v.chassisGroup.rotation.x = v.pitchVisual;
+      v.chassisGroup.rotation.x = v.pitchVisual + this.slopePitch(v);
       v.wheels.forEach((w) => (w.rotation.x += v.speed * dt * 1.6));
     }
   }
@@ -3120,20 +3762,32 @@ export class NuevaLimaEngine {
   private updateEnemiesAndPolice(dt: number, elapsed: number) {
     // Spawn escalating Police / SUAT forces based on Wanted Level (1..5)
     if (this.wanted > 0) {
-      const targetUnits = this.wanted >= 4 ? 5 : this.wanted >= 2 ? 3 : 2;
+      const targetUnits = this.wanted >= 6 ? 9 : this.wanted >= 4 ? 6 : this.wanted >= 2 ? 3 : 2;
       const activeCops = this.enemies.filter((e) => e.kind === 'police' || e.kind === 'suat').length;
       this.policeSpawnTimer -= dt;
       if (activeCops < targetUnits && this.policeSpawnTimer <= 0) {
         this.policeSpawnTimer = 3.2;
         const ang = Math.random() * Math.PI * 2;
-        const sx = THREE.MathUtils.clamp(this.px + Math.cos(ang) * 65, -360, 470);
+        const sx = THREE.MathUtils.clamp(this.px + Math.cos(ang) * 65, -360, HILLS_MAX_X - 30);
         const sz = THREE.MathUtils.clamp(this.pz + Math.sin(ang) * 65, -380, 380);
         const kind = this.wanted >= 4 ? 'suat' : 'police';
+        if (this.wanted >= 6 && activeCops === 0) this.pushNotification('Despliegue militar en la zona', 'warning');
         this.spawnEnemy(kind, sx, sz);
 
-        // Assign nearest police car to pursue
-        const freeCopCar = this.vehicles.find((v) => v.type === 'police' && !v.isDestroyed && v !== this.activeVehicle);
-        if (freeCopCar) freeCopCar.isPoliceChaser = true;
+        // Despliega varias patrullas según el nivel de búsqueda.
+        const desiredPatrols = this.wanted >= 5 ? 3 : this.wanted >= 3 ? 2 : 1;
+        const activePatrols = this.vehicles.filter((v) => v.type === 'police' && v.isPoliceChaser && !v.isDestroyed).length;
+        const availablePatrols = this.vehicles
+          .filter((v) => v.type === 'police' && !v.isDestroyed && v !== this.activeVehicle && !v.isPoliceChaser)
+          .sort((a, b) => Math.hypot(a.x - this.px, a.z - this.pz) - Math.hypot(b.x - this.px, b.z - this.pz));
+        for (let patrol = activePatrols; patrol < desiredPatrols && availablePatrols.length; patrol++) {
+          const car = availablePatrols.shift()!;
+          car.isPoliceChaser = true;
+          this.routes.set(car.id, nearestRoute(car.x, car.z, car.angle, false));
+        }
+        if (activePatrols === 0 && desiredPatrols > 0) {
+          this.pushNotification('Patrullas motorizadas desplegadas: persecución en curso', 'warning');
+        }
       }
     }
 
@@ -3289,7 +3943,7 @@ export class NuevaLimaEngine {
       }
     }
 
-    if (this.wanted === 5 && this.helicopterGroup.visible) {
+    if (this.wanted >= 5 && this.helicopterGroup.visible) {
       const hDist = Math.hypot(this.helicopterGroup.position.x - this.px, this.helicopterGroup.position.z - this.pz);
       if (hDist < 42 && this.hasLineOfSight(this.helicopterGroup.position.x, this.helicopterGroup.position.z, this.px, this.pz)) {
         anyPoliceLoS = true;
@@ -3351,7 +4005,12 @@ export class NuevaLimaEngine {
       this.helicopterGroup.position.z = THREE.MathUtils.damp(this.helicopterGroup.position.z, orbitZ, 2.5, dt);
       this.helicopterGroup.position.y = this.py + 58;
       this.helicopterGroup.lookAt(this.px, this.py, this.pz);
-      this.helicopterRotor.rotation.y += dt * 28;
+      this.helicopterRotor.rotation.y += dt * 30;
+      this.helicopterRotorCross.rotation.y += dt * 30;
+      this.helicopterTailRotor.rotation.z += dt * 42;
+      const navPulse = 0.35 + Math.abs(Math.sin(elapsed * 5.5)) * 0.65;
+      this.helicopterNavLights.forEach((light) => ((light.material as THREE.MeshBasicMaterial).opacity = navPulse));
+      this.helicopterSpot.rotation.y = Math.sin(elapsed * 0.42) * 0.22;
     } else {
       this.helicopterGroup.visible = false;
     }
@@ -3364,11 +4023,6 @@ export class NuevaLimaEngine {
         p.vy -= 32 * dt;
         p.fuseTimer = (p.fuseTimer ?? 1.4) - dt;
       }
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.z += p.vz * dt;
-      p.life -= dt;
-      p.mesh.position.set(p.x, p.y, p.z);
 
       if (p.isRocket && Math.random() < 0.85) {
         this.spawnParticles(p.x, p.y, p.z, 0x94a3b8, 1);
@@ -3376,7 +4030,15 @@ export class NuevaLimaEngine {
         this.spawnParticles(p.x, p.y, p.z, 0xf97316, 1);
       }
 
+      // Avance en tramos cortos para que una bala rápida no atraviese el blanco
       let hit = false;
+      const steps = Math.max(1, Math.ceil((Math.hypot(p.vx, p.vy, p.vz) * dt) / 0.4));
+      const stepDt = dt / steps;
+      for (let step = 0; step < steps && !hit && p.life > 0; step++) {
+      p.x += p.vx * stepDt;
+      p.y += p.vy * stepDt;
+      p.z += p.vz * stepDt;
+      p.life -= stepDt;
       const floorY = groundHeightAt(p.x, p.z);
       if (p.y <= floorY) {
         if (p.isThrowable) {
@@ -3475,6 +4137,9 @@ export class NuevaLimaEngine {
         }
       }
 
+      }
+      p.mesh.position.set(p.x, p.y, p.z);
+
       const fuseExpired = p.isThrowable && (p.fuseTimer ?? 0) <= 0;
       if (hit || fuseExpired || p.life <= 0) {
         if ((hit && p.isRocket) || p.isThrowable) {
@@ -3540,7 +4205,8 @@ export class NuevaLimaEngine {
 
     if (this.mission && this.mission.type !== 'eliminate') {
       const dist = Math.hypot(this.px - this.mission.targetX, this.pz - this.mission.targetZ);
-      if (dist < 4.8) {
+      const deliveryReady = this.mission.type !== 'courier' || this.activeVehicle !== null;
+      if (dist < 4.8 && deliveryReady) {
         this.completeMission();
       }
     }
@@ -3583,6 +4249,7 @@ export class NuevaLimaEngine {
   }
 
   private updateCamera(dt: number) {
+    this.scene.getObjectByName('sky')?.position.set(this.camera.position.x, 0, this.camera.position.z);
     const activeSpec = WEAPONS_BY_ID[this.currentWeaponId];
     let targetFov = 68;
     if (this.activeVehicle) {
@@ -3600,7 +4267,10 @@ export class NuevaLimaEngine {
     }
 
     // Metric focus height: 1.48m standing eye/shoulder, 0.96m crouch cover, 1.15m driving, 1.02m swimming
-    const focusY = this.py + (this.activeVehicle ? 1.15 : this.isSwimming ? 1.02 : this.inCover ? 0.96 : 1.48);
+    const tall = this.activeVehicle?.type === 'metropolitano' || this.activeVehicle?.type === 'combi';
+    // La mira debe pasar por encima del propio vehículo
+    const driveFocus = tall ? 4.2 : 2.5;
+    const focusY = this.py + (this.activeVehicle ? driveFocus : this.isSwimming ? 1.02 : this.inCover ? 0.96 : 1.48);
     const insideFactor = this.insideInteriorId ? 0.65 : 1.0;
     const dist = this.isAiming && !this.activeVehicle ? 2.35 : this.camDist * insideFactor;
 
@@ -3643,7 +4313,14 @@ export class NuevaLimaEngine {
   }
 
   private computeInteractionPrompt(): string | null {
-    if (this.activeVehicle || this.freeCamera || this.cinematicActive) return null;
+    if (this.freeCamera || this.cinematicActive) return null;
+    if (this.metroRide) return '[E] Bajar en la próxima estación · Tren urbano';
+    if (!this.activeVehicle && Math.abs(this.pz + 320) < 12 && Math.abs(this.px - this.world.metroTrain.position.x) < 17) return '[E] Subir al tren urbano';
+    if (this.activeVehicle && Math.hypot(this.activeVehicle.x - 130, this.activeVehicle.z + 300) < 12) {
+      return '[E] Reparar vehículo en Taller Lima';
+    }
+    if (this.activeVehicle) return null;
+    if (Math.hypot(this.px - 130, this.pz + 300) < 10) return '[E] Taller Lima · Acércate con un vehículo';
 
     for (const spot of this.world.interiorLootSpots) {
       if (spot.cooldown <= 0 && Math.hypot(spot.x - this.px, spot.z - this.pz) < 2.6) {

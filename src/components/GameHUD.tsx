@@ -108,11 +108,11 @@ export function GameHUD({
   if (!hud.started) {
     return (
       <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-6">
-        <div className="pointer-events-auto max-w-2xl rounded-xl border border-white/15 bg-[#0b101b]/92 p-8 text-slate-100 shadow-2xl">
+        <div className="pointer-events-auto max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto rounded-[1.75rem] border border-white/15 bg-gradient-to-br from-slate-950/95 via-[#111827]/95 to-slate-900/95 p-6 text-slate-100 shadow-[0_28px_90px_rgba(0,0,0,0.55)] backdrop-blur-2xl sm:p-9">
           <p className="text-xs font-medium text-sky-400">
             Prototipo Jugable 3D · Lima Real 2026 + Especificación Unreal Engine 5
           </p>
-          <h1 className="font-display mt-2 text-4xl font-bold tracking-tight text-white [text-wrap:balance]">
+          <h1 className="font-display mt-3 text-3xl font-bold tracking-tight text-white [text-wrap:balance] sm:text-5xl">
             Nueva Lima: Costa Verde City
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-slate-300">
@@ -121,7 +121,7 @@ export function GameHUD({
             Verde— con tráfico mixto de hora punta, desvíos por obras e interiores sin carga.
           </p>
 
-          <div className="mt-6 grid grid-cols-1 gap-3 border-y border-white/10 py-4 text-xs text-slate-300 sm:grid-cols-3">
+          <div className="mt-7 grid grid-cols-1 gap-3 border-y border-white/10 py-5 text-xs text-slate-300 sm:grid-cols-3">
             <div>
               <span className="font-semibold text-white">Cámara y Apuntado</span>
               <p className="mt-1 text-slate-400">
@@ -193,7 +193,7 @@ export function GameHUD({
   const reticleDotColor = hud.aimTargetEnemy ? 'bg-rose-500' : 'bg-white';
   const reticleTickColor = hud.aimTargetEnemy ? 'bg-rose-500' : 'bg-white/85';
   const showCrosshairTicks =
-    hud.isAiming || hud.crosshairSpread > 1.2 || hud.aimTargetEnemy;
+    hud.inVehicle || hud.isAiming || hud.crosshairSpread > 1.2 || hud.aimTargetEnemy;
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
@@ -260,13 +260,17 @@ export function GameHUD({
 
         {/* Compact Active Mission Tracker */}
         {hud.mission && (
-          <div className="rounded-md border border-white/10 bg-[#0b101b]/84 px-2.5 py-1.5 text-[11px]">
+          <div className={`rounded-xl border ${hud.mission.type === 'home' ? 'border-sky-400/35 shadow-[0_8px_32px_rgba(14,165,233,0.12)]' : 'border-white/10'} bg-[#0b101b]/88 px-3 py-2 text-[11px] shadow-lg backdrop-blur-xl`}>
             <div className="flex items-center justify-between gap-3">
-              <span className="font-semibold text-amber-300">{hud.mission.title}</span>
+              <span className={`font-semibold ${hud.mission.type === 'home' ? 'text-sky-200' : 'text-amber-300'}`}>{hud.mission.title}</span>
               <span className="font-mono-tabular text-slate-300">{hud.missionDistance} m</span>
             </div>
-            <div className="mt-0.5 flex items-center gap-2 text-[10px] text-slate-400">
+            <p className="mt-1 text-[10px] leading-relaxed text-slate-300">{hud.mission.description}</p>
+            <div className="mt-1 flex items-center gap-2 text-[10px] text-slate-400">
               <span>S/ {hud.mission.reward}</span>
+              {hud.mission.type === 'home' && <span className="text-sky-300">· Objetivo principal · Punto de guardado</span>}
+              {hud.mission.type === 'courier' && <span className="text-sky-300">· Entrega en vehículo</span>}
+              {hud.mission.type === 'checkpoint' && <span className="text-cyan-300">· Punto de control</span>}
               {hud.mission.type === 'eliminate' && (
                 <span className="text-rose-400">· Objetivos: {hud.mission.remainingTargets}</span>
               )}
@@ -295,7 +299,7 @@ export function GameHUD({
                 }`}
               >
                 {'★'.repeat(hud.wanted)}
-                <span className="text-slate-600">{'★'.repeat(5 - hud.wanted)}</span>
+                <span className="text-slate-600">{'★'.repeat(6 - hud.wanted)}</span>
               </span>
             </div>
             {!hud.hasPoliceLineOfSight && (

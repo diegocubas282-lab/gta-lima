@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { buildSierra, SIERRA_VILLAGES } from './sierra';
+import { buildRiverSource } from './river';
+import { buildHills, hillHeightAt } from './terrain';
 import type { ProceduralTextures } from './textures';
 import type {
   BuildingDef,
@@ -12,6 +15,7 @@ import type {
   PickupKind,
 } from './types';
 import { createBarrelModel, createPickupModel } from './models';
+import { DIAGONAL_AVENUES } from './roads';
 
 export interface WorldColliderDef {
   x: number;
@@ -96,7 +100,7 @@ export const LIMA_BUILDINGS: BuildingDef[] = [
   { x: -195, z: -260, w: 60, d: 60, h: 90, color: 0x0f172a, neon: 0x38bdf8, style: 'modern' },
 
   // Zona 3b: Cerros y Laderas (Autoconstrucción progresiva de ladrillo y concreto)
-  { x: 432, z: -200, w: 22, d: 24, h: 16, color: 0x9a3412, neon: 0xf59e0b, style: 'cerro', baseY: 5 },
+  { x: 432, z: -228, w: 22, d: 24, h: 16, color: 0x9a3412, neon: 0xf59e0b, style: 'cerro', baseY: 5 },
   { x: 432, z: -120, w: 24, d: 26, h: 18, color: 0x9a3412, neon: 0x38bdf8, style: 'cerro', baseY: 5 },
   { x: 432, z: 20, w: 24, d: 24, h: 16, color: 0x9a3412, neon: 0xf59e0b, style: 'cerro', baseY: 5 },
   { x: 432, z: 150, w: 22, d: 26, h: 17, color: 0x9a3412, neon: 0xfacc15, style: 'cerro', baseY: 5 },
@@ -164,13 +168,13 @@ export const INTERIOR_WALLS: InteriorWallDef[] = [
   { x: 29.55, y: 0, z: -86, w: 8.9, h: 3.8, d: 0.45 },
   { x: 24, y: 2.55, z: -86, w: 2.2, h: 1.25, d: 0.45 },
 
-  // 2. Refugio Miraflores (h = 3.8 m, east door gap z: 20.9..23.1)
-  { x: -165, y: 0, z: 22, w: 0.45, h: 3.8, d: 20 },
-  { x: -155, y: 0, z: 12, w: 20, h: 3.8, d: 0.45 },
-  { x: -155, y: 0, z: 32, w: 20, h: 3.8, d: 0.45 },
-  { x: -145, y: 0, z: 16.45, w: 0.45, h: 3.8, d: 8.9 },
-  { x: -145, y: 0, z: 27.55, w: 0.45, h: 3.8, d: 8.9 },
-  { x: -145, y: 2.55, z: 22, w: 0.45, h: 1.25, d: 2.2 },
+  // 2. JATO SMP dentro de la manzana, retirado de la calzada (puerta norte hacia la vereda).
+  { x: 55, y: 0, z: -621, w: 0.45, h: 3.8, d: 20 },
+  { x: 65, y: 0, z: -631, w: 20, h: 3.8, d: 0.45 },
+  { x: 59.45, y: 0, z: -611, w: 8.9, h: 3.8, d: 0.45 },
+  { x: 70.55, y: 0, z: -611, w: 8.9, h: 3.8, d: 0.45 },
+  { x: 75, y: 0, z: -621, w: 0.45, h: 3.8, d: 20 },
+  { x: 65, y: 2.55, z: -611, w: 2.2, h: 1.25, d: 0.45 },
 
   // 3. Banco Metropolitano (h = 4.2 m, west door gap z: -164.1..-161.9)
   { x: 294, y: 0, z: -163, w: 0.5, h: 4.2, d: 26 },
@@ -179,12 +183,31 @@ export const INTERIOR_WALLS: InteriorWallDef[] = [
   { x: 274, y: 0, z: -170.05, w: 0.5, h: 4.2, d: 11.9 },
   { x: 274, y: 0, z: -155.95, w: 0.5, h: 4.2, d: 11.9 },
   { x: 274, y: 2.65, z: -163, w: 0.5, h: 1.55, d: 2.2 },
+
+  // 4. Casa familiar Miraflores: puerta sur con vano de 2.2 m.
+  { x: -115, y: 0, z: 197, w: 16, h: 3.8, d: 0.45 },
+  { x: -123, y: 0, z: 205, w: 0.45, h: 16, d: 0.45 },
+  { x: -107, y: 0, z: 205, w: 0.45, h: 16, d: 0.45 },
+  { x: -120.5, y: 0, z: 213, w: 9, h: 3.8, d: 0.45 },
+  { x: -109.5, y: 0, z: 213, w: 9, h: 3.8, d: 0.45 },
+  { x: -115, y: 2.55, z: 213, w: 2.2, h: 1.25, d: 0.45 },
+
+  // 5. Casa urbana Lima Centro: segundo interior residencial explorable.
+  { x: 130, y: 0, z: 197, w: 16, h: 3.8, d: 0.45 },
+  { x: 122, y: 0, z: 205, w: 0.45, h: 16, d: 0.45 },
+  { x: 138, y: 0, z: 205, w: 0.45, h: 16, d: 0.45 },
+  { x: 125.5, y: 0, z: 213, w: 7, h: 3.8, d: 0.45 },
+  { x: 134.5, y: 0, z: 213, w: 7, h: 3.8, d: 0.45 },
+  { x: 130, y: 2.55, z: 213, w: 2.2, h: 1.25, d: 0.45 },
 ];
 
 export const INTERIOR_MARKER_LOCATIONS: Array<{ x: number; z: number; name: string }> = [
   { x: 24, z: -86, name: 'Pollería Don Lucho' },
-  { x: -145, z: 22, name: 'Refugio Miraflores' },
+  { x: 65, z: -609, name: 'JATO · San Martín de Porres' },
+  { x: 130, z: -300, name: 'Taller Lima · Reparación' },
   { x: 274, z: -163, name: 'Banco Metropolitano' },
+  { x: -115, z: 213, name: 'Casa Familiar · Miraflores' },
+  { x: 130, z: 213, name: 'Casa Urbana · Lima Centro' },
 ];
 
 export interface SpeedBumpDef {
@@ -194,13 +217,10 @@ export interface SpeedBumpDef {
 }
 
 export const SPEED_BUMPS: SpeedBumpDef[] = [
-  { x: 0, z: -115, axis: 'z' },
-  { x: 0, z: 120, axis: 'z' },
   { x: 130, z: -10, axis: 'z' },
   { x: -130, z: 25, axis: 'z' },
   { x: 260, z: -120, axis: 'z' },
   { x: -335, z: 100, axis: 'z' },
-  { x: 0, z: -520, axis: 'z' },
   { x: -130, z: -655, axis: 'z' },
   { x: 130, z: -780, axis: 'z' },
 ];
@@ -213,7 +233,7 @@ export const ROADWORK_ZONES: Array<{ x: number; z: number; radius: number; label
 export const RIMAC_BRIDGE_XS = [-130, 0, 130, 260];
 
 export function isOnBridge(x: number, z: number): boolean {
-  if (z < -408 || z > -352) return false;
+  if (z < -416 || z > -344) return false;
   return RIMAC_BRIDGE_XS.some((bx) => Math.abs(x - bx) < 16);
 }
 
@@ -247,6 +267,7 @@ export function groundHeightAt(x: number, z: number): number {
     }
     return -24;
   }
+  if (x > 490) return hillHeightAt(x, z);
   if (x > 405) {
     const t = THREE.MathUtils.clamp((x - 405) / 85, 0, 1);
     return t * 14;
@@ -270,18 +291,16 @@ export function groundHeightAt(x: number, z: number): number {
     }
   }
 
-  // Metro Línea 2 Entrance Stairwell (x in [141.5, 146.5], z in [-200, -190])
-  if (x >= 141.5 && x <= 146.5 && z >= -200 && z <= -190) {
-    const distFromEntry = Math.max(0, -190 - z);
-    if (distFromEntry >= 4.0) return -1.1;
-    return -(distFromEntry / 4.0) * 1.1;
-  }
+
 
   return 0;
 }
 
 export function getDistrictName(x: number, z: number): string {
   if (x < -386) return 'Océano Pacífico · Costa Verde';
+  const village = SIERRA_VILLAGES.find((v) => Math.hypot(v.x - x, v.z - z) < 60);
+  if (village) return village.name;
+  if (x > 520) return 'Sierra de Lima · Carretera de los Cerros';
   if (x > 405) return 'Cerro San Cristóbal / Laderas · Lima Norte-Este';
   if (x < -295) return 'Circuito de Playas · Costa Verde';
   if (z >= -404 && z <= -356) {
@@ -318,7 +337,7 @@ export function getFactionControl(x: number, z: number): string {
   if (x > 215 && z >= -165 && z <= 170) return 'Redes de Cupos · Galerías Gamarra';
   if (x > 405 || z < -404) return 'Juntas Vecinales / Cobro de Rutas Norte';
   if (z < -75 && x <= 100) return 'Consorcio Financiero · Seguridad Privada';
-  if (x < -130 || Math.abs(x - 65) < 60) return 'Serenazgo Miraflores · Vigilancia';
+  if (x < -130 || (Math.abs(x - 65) < 60 && z > -400)) return 'Serenazgo Miraflores · Vigilancia';
   return 'Control Mixto PNP / Transporte';
 }
 
@@ -336,6 +355,7 @@ export interface WorldHandles {
   interiorZones: InteriorZoneDef[];
   interiorDoors: InteractiveDoorState[];
   interiorLootSpots: InteriorLootSpot[];
+  metroTrain: THREE.Group;
 }
 
 function createPalmTree(
@@ -442,7 +462,12 @@ export function buildLimaWorld(
     side: THREE.BackSide,
     fog: false,
   });
-  scene.add(new THREE.Mesh(skyGeo, skyMat));
+  const sky = new THREE.Mesh(skyGeo, skyMat);
+  sky.name = 'sky';
+  scene.add(sky);
+  buildHills(scene, textures.grass, groundHeightAt);
+  buildSierra(scene, addCollider);
+  buildRiverSource(scene, textures.ocean, groundHeightAt);
 
   const sunGeo = new THREE.PlaneGeometry(340, 340);
   const sunMat = new THREE.MeshBasicMaterial({
@@ -511,27 +536,35 @@ export function buildLimaWorld(
     roughnessMap: textures.concreteRoughness,
     roughness: 0.88,
   });
-  [-407, -353].forEach((bz, idx) => {
-    const bGeo = new THREE.BoxGeometry(710, 4, 16);
-    applyWorldBoxUVs(bGeo, 710, 4, 16, 14, 14);
-    const bank = new THREE.Mesh(bGeo, bankMat);
-    bank.position.set(58, -3.6, bz);
-    bank.rotation.x = idx === 0 ? -0.45 : 0.45;
-    bank.receiveShadow = true;
-    scene.add(bank);
-  });
+  // Orillas en rampa que bajan al cauce, interrumpidas en cada puente para no tapar la pista
+  const bankEnds = [-297, ...RIMAC_BRIDGE_XS.flatMap((bx) => [bx - 15, bx + 15]), 413];
+  for (let i = 0; i < bankEnds.length; i += 2) {
+    const from = bankEnds[i];
+    const width = bankEnds[i + 1] - from;
+    [[-414, -400], [-346, -360]].forEach(([top, bottom]) => {
+      const run = bottom - top;
+      const len = Math.hypot(run, 7.2);
+      const geo = new THREE.BoxGeometry(width, 0.4, len);
+      applyWorldBoxUVs(geo, width, 0.4, len, 14, 14);
+      const bank = new THREE.Mesh(geo, bankMat);
+      bank.position.set(from + width / 2, -3.8, (top + bottom) / 2);
+      bank.rotation.x = Math.sign(run) * Math.atan2(7.2, Math.abs(run));
+      bank.receiveShadow = true;
+      scene.add(bank);
+    });
+  }
 
   // 2b. Zona 4: Cerro Hillside Terraces & Climbable Concrete Stairs (x > 405, smoothed vertex normals)
-  const cerroHillGeo = new THREE.PlaneGeometry(110, 1380, 14, 68);
+  const cerroHillGeo = new THREE.PlaneGeometry(85, 1380, 14, 68);
   cerroHillGeo.rotateX(-Math.PI / 2);
   const cPos = cerroHillGeo.attributes.position;
   const cUv = cerroHillGeo.attributes.uv;
   for (let i = 0; i < cPos.count; i++) {
     const lx = cPos.getX(i); // -55..+55 -> world x = 405..515
     const lz = cPos.getZ(i);
-    const wx = 460 + lx;
+    const wx = 447.5 + lx;
     const t = THREE.MathUtils.clamp((wx - 405) / 85, 0, 1);
-    const ridge = Math.sin(lz * 0.018) * 1.15 * t + Math.cos(lz * 0.043 + wx * 0.08) * 0.45 * t;
+    const ridge = (Math.sin(lz * 0.018) * 1.15 + Math.cos(lz * 0.043 + wx * 0.08) * 0.45) * Math.sin(t * Math.PI) * 0.15;
     cPos.setY(i, t * 14 + ridge);
     cUv.setXY(i, wx / 18, lz / 18);
   }
@@ -546,7 +579,7 @@ export function buildLimaWorld(
       metalness: 0.02,
     })
   );
-  cerroHill.position.set(460, 0, -220);
+  cerroHill.position.set(447.5, 0, -220);
   cerroHill.receiveShadow = true;
   scene.add(cerroHill);
 
@@ -594,7 +627,10 @@ export function buildLimaWorld(
       const t = THREE.MathUtils.clamp((lx + 26) / 52, 0, 1);
       const smoothSlope = t * t * (3 - 2 * t);
       const strata = Math.sin(lz * 0.045 + t * 5.0) * 0.65 * Math.sin(t * Math.PI);
-      clPos.setY(i, -24 + smoothSlope * 24 + strata);
+      // PlaneGeometry starts in XY. After rotateX(-PI/2), its local Y
+      // becomes world Z and local Z becomes world Y. Set local Y to form
+      // the cross-section slope in world height without distorting the cliff length.
+      clPos.setY(i, 24 - smoothSlope * 24 - strata);
       clUv.setXY(i, (lx + 26) / 14, (lz + cz) / 14);
     }
     cliffGeo.computeVertexNormals();
@@ -611,7 +647,8 @@ export function buildLimaWorld(
       const lx = gPos.getX(i);
       const lz = gPos.getZ(i);
       const t = THREE.MathUtils.clamp((lx + 12) / 24, 0, 1);
-      gPos.setY(i, -12 + t * 12.1 + Math.sin(lz * 0.05) * 0.35);
+      // Match the cliff slope: local Y maps to world height after rotation.
+      gPos.setY(i, 12 - t * 12.1 - Math.sin(lz * 0.05) * 0.35);
       gUv.setXY(i, (lx + 12) / 12, (lz + cz) / 12);
     }
     gGeo.computeVertexNormals();
@@ -774,7 +811,7 @@ export function buildLimaWorld(
       scene.add(rMesh);
 
       const deck = new THREE.Mesh(
-        new THREE.BoxGeometry(30, 1.4, 62),
+        new THREE.BoxGeometry(30, 1.4, 72),
         concreteRoofMat
       );
       deck.position.set(rx, -0.7, -380);
@@ -829,6 +866,55 @@ export function buildLimaWorld(
     rMesh.position.set(80, 0.08, rz);
     rMesh.receiveShadow = true;
     scene.add(rMesh);
+  });
+
+  // 7a. Diagonal avenues are real road surfaces, built segment-by-segment
+  // from the same centerlines rendered on the pause map.
+  const diagonalRoadMat = new THREE.MeshStandardMaterial({
+    map: vRoadTex,
+    normalMap: vRoadNorm,
+    normalScale: new THREE.Vector2(0.48, 0.48),
+    roughnessMap: vRoadRough,
+    roughness: 0.78,
+    metalness: 0.04,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const diagonalSidewalkMat = new THREE.MeshStandardMaterial({
+    map: textures.concrete,
+    normalMap: textures.concreteNormal,
+    roughness: 0.92,
+  });
+  roadMaterials.push(diagonalRoadMat);
+  DIAGONAL_AVENUES.forEach((avenue) => {
+    for (let i = 0; i < avenue.length - 1; i++) {
+      const [ax, az] = avenue[i];
+      const [bx, bz] = avenue[i + 1];
+      // Keep the new connectors on the flat urban basin; the coastal cliff,
+      // river channel and Sierra retain their own terrain/road systems.
+      if (ax < -285 || bx < -285 || ax > 405 || bx > 405) continue;
+      if (az < -855 || bz < -855 || az > 325 || bz > 325) continue;
+      const dx = bx - ax;
+      const dz = bz - az;
+      const length = Math.hypot(dx, dz);
+      if (length < 18) continue;
+      const mx = (ax + bx) * 0.5;
+      const mz = (az + bz) * 0.5;
+      if (mz >= -414 && mz <= -346) continue;
+      const elevation = groundHeightAt(mx, mz);
+      const angle = Math.atan2(dx, dz);
+      const shoulder = new THREE.Mesh(new THREE.BoxGeometry(30, 0.12, length + 3), diagonalSidewalkMat);
+      shoulder.position.set(mx, elevation + 0.035, mz);
+      shoulder.rotation.y = angle;
+      shoulder.receiveShadow = true;
+      scene.add(shoulder);
+      const road = new THREE.Mesh(new THREE.BoxGeometry(22, 0.13, length), diagonalRoadMat);
+      road.position.set(mx, elevation + 0.105, mz);
+      road.rotation.y = angle;
+      road.receiveShadow = true;
+      scene.add(road);
+    }
   });
 
   // 7b. Rompe-muelles (Speed bumps) across Lima & SMP streets
@@ -901,13 +987,13 @@ export function buildLimaWorld(
   }
 
   // 9. Parque Kennedy (Miraflores)
-  const parkGeo = new THREE.BoxGeometry(74, 0.45, 74);
-  applyWorldBoxUVs(parkGeo, 74, 0.45, 74, 8, 8);
+  const parkGeo = new THREE.BoxGeometry(74, 0.08, 74);
+  applyWorldBoxUVs(parkGeo, 74, 0.08, 74, 8, 8);
   const park = new THREE.Mesh(
     parkGeo,
     new THREE.MeshStandardMaterial({ map: textures.grass, roughness: 0.9 })
   );
-  park.position.set(65, 0.22, 0);
+  park.position.set(65, 0.04, 0);
   park.receiveShadow = true;
   scene.add(park);
 
@@ -917,11 +1003,11 @@ export function buildLimaWorld(
     normalMap: textures.concreteNormal,
     roughness: 0.78,
   });
-  const pathCross1 = new THREE.Mesh(new THREE.BoxGeometry(74, 0.5, 8), stoneMat);
-  pathCross1.position.set(65, 0.24, 0);
+  const pathCross1 = new THREE.Mesh(new THREE.BoxGeometry(74, 0.08, 8), stoneMat);
+  pathCross1.position.set(65, 0.05, 0);
   scene.add(pathCross1);
-  const pathCross2 = new THREE.Mesh(new THREE.BoxGeometry(8, 0.5, 74), stoneMat);
-  pathCross2.position.set(65, 0.24, 0);
+  const pathCross2 = new THREE.Mesh(new THREE.BoxGeometry(8, 0.08, 74), stoneMat);
+  pathCross2.position.set(65, 0.05, 0);
   scene.add(pathCross2);
 
   const fountainBase = new THREE.Mesh(
@@ -967,29 +1053,29 @@ export function buildLimaWorld(
   });
 
   // 9b. San Martín de Porres Landmarks: Parque Zonal Mayta Cápac + Losa Deportiva + Óvalo Habich
-  const smpParkGeo = new THREE.BoxGeometry(82, 0.45, 82);
-  applyWorldBoxUVs(smpParkGeo, 82, 0.45, 82, 8, 8);
+  const smpParkGeo = new THREE.BoxGeometry(82, 0.08, 82);
+  applyWorldBoxUVs(smpParkGeo, 82, 0.08, 82, 8, 8);
   const smpPark = new THREE.Mesh(
     smpParkGeo,
     new THREE.MeshStandardMaterial({ map: textures.grass, roughness: 0.9 })
   );
-  smpPark.position.set(65, 0.22, -530);
+  smpPark.position.set(65, 0.04, -530);
   smpPark.receiveShadow = true;
   scene.add(smpPark);
 
   const losaCourt = new THREE.Mesh(
-    new THREE.BoxGeometry(34, 0.52, 22),
+    new THREE.BoxGeometry(34, 0.08, 22),
     new THREE.MeshStandardMaterial({ color: 0x0369a1, normalMap: textures.concreteNormal, roughness: 0.65 })
   );
-  losaCourt.position.set(65, 0.26, -530);
+  losaCourt.position.set(65, 0.05, -530);
   losaCourt.receiveShadow = true;
   scene.add(losaCourt);
 
   const losaLines = new THREE.Mesh(
-    new THREE.BoxGeometry(31, 0.55, 0.45),
+    new THREE.BoxGeometry(31, 0.09, 0.45),
     new THREE.MeshBasicMaterial({ color: 0xf8fafc })
   );
-  losaLines.position.set(65, 0.27, -530);
+  losaLines.position.set(65, 0.055, -530);
   scene.add(losaLines);
 
   // Óvalo Habich Roundabout & Monument (x = 0, z = -595)
@@ -1070,7 +1156,9 @@ export function buildLimaWorld(
   });
   LIMA_BUILDINGS.forEach((b) => {
     const baseY = b.baseY ?? 0;
-    const geo = new THREE.BoxGeometry(b.w, b.h, b.d);
+    const facadeW = b.style === 'modern' ? b.w * 0.9 : b.w;
+    const facadeD = b.style === 'modern' ? b.d * 0.9 : b.d;
+    const geo = new THREE.BoxGeometry(facadeW, b.h, facadeD);
     let wallMat: THREE.MeshStandardMaterial;
 
     if (b.style === 'colonial') {
@@ -1141,8 +1229,8 @@ export function buildLimaWorld(
     scene.add(mesh);
 
     if (b.style !== 'cerro') {
-      const parapet = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.6, 0.85, b.d + 0.6), parapetMat);
-      parapet.position.set(b.x, baseY + b.h - 0.3, b.z);
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(facadeW + 0.12, 0.55, facadeD + 0.12), parapetMat);
+      parapet.position.set(b.x, baseY + b.h - 0.28, b.z);
       scene.add(parapet);
     }
 
@@ -1204,7 +1292,7 @@ export function buildLimaWorld(
   brtBarrierSpans.forEach(([zStart, zEnd]) => {
     const len = zEnd - zStart;
     const cz = (zStart + zEnd) * 0.5;
-    [-5.2, 5.2].forEach((offsetX) => {
+    [-7.4, 7.4].forEach((offsetX) => {
       const bGeo = new THREE.BoxGeometry(0.45, 0.72, len);
       applyWorldBoxUVs(bGeo, 0.45, 0.72, len, 4, 1);
       const segBarrier = new THREE.Mesh(bGeo, concreteMat);
@@ -1293,46 +1381,93 @@ export function buildLimaWorld(
     addCollider(260, 0, vz, 2.5, 14.2, 2.9, 'metro_l1_pier');
   }
 
-  // C) Metro de Lima Línea 2: Estación Subterránea Moderna (x = 144, z = -195) - Open Walkable Stairwell
-  const l2Canopy = new THREE.Mesh(
-    new THREE.BoxGeometry(7.2, 0.36, 12.5),
-    new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35, metalness: 0.4 })
-  );
-  l2Canopy.position.set(144, 3.85, -195);
-  l2Canopy.castShadow = true;
-  scene.add(l2Canopy);
-
-  // Open descending 6-step staircase (walkable via groundHeightAt) + side balustrades
-  for (let s = 0; s < 6; s++) {
-    const sy = -(s + 1) * 0.18;
-    const sz = -190.4 - s * 0.65;
-    const step = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.22, 0.72), concreteMat);
-    step.position.set(144, sy, sz);
-    step.receiveShadow = true;
-    scene.add(step);
-  }
-  const l2Landing = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.25, 6.2), concreteMat);
-  l2Landing.position.set(144, -1.22, -197.0);
-  scene.add(l2Landing);
-
-  [-2.8, 2.8].forEach((sideX) => {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.15, 10.5), concreteMat);
-    wall.position.set(144 + sideX, 0.55, -195);
-    scene.add(wall);
-    addCollider(144 + sideX, -1.2, -195, 0.45, 2.4, 10.5, 'metro_l2_rail');
+  // C) Tren urbano elevado y visible: corredor despejado, sin túnel ni rampas subterráneas.
+  const metroSignMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.38, metalness: 0.35 });
+  const metroGlassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.18, metalness: 0.48 });
+  const metroYellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 });
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.3 });
+  const railDeck = new THREE.Mesh(new THREE.BoxGeometry(250, 0.8, 6.8), concreteMat);
+  railDeck.position.set(262, 6.7, -320);
+  railDeck.receiveShadow = true;
+  railDeck.castShadow = true;
+  scene.add(railDeck);
+  [-1.35, 1.35].forEach((offset) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(246, 0.18, 0.18), railMat);
+    rail.position.set(262, 7.2, -320 + offset);
+    scene.add(rail);
   });
-  const l2BackWall = new THREE.Mesh(new THREE.BoxGeometry(6.0, 2.4, 0.45), concreteMat);
-  l2BackWall.position.set(144, 0.0, -200.2);
-  scene.add(l2BackWall);
-  addCollider(144, -1.2, -200.2, 6.0, 2.6, 0.55, 'metro_l2_back');
-
-  const l2Totem = new THREE.Mesh(
-    new THREE.BoxGeometry(0.95, 4.6, 0.95),
-    new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.35 })
-  );
-  l2Totem.position.set(147.8, 2.3, -189.2);
-  scene.add(l2Totem);
-  addCollider(147.8, 0, -189.2, 1.05, 4.6, 1.05, 'metro_l2_totem');
+  for (let x = 145; x <= 379; x += 3.2) {
+    const sleeper = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 3.6), concreteMat);
+    sleeper.position.set(x, 7.08, -320);
+    scene.add(sleeper);
+  }
+  // Pórticos laterales: dejan libre el gálibo de la calzada y no añaden colisionadores.
+  for (let x = 155; x <= 370; x += 43) {
+    for (const side of [-1, 1]) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.9, 6.4, 0.9), concreteMat);
+      pier.position.set(x, 3.15, -320 + side * 5.4);
+      pier.castShadow = true;
+      scene.add(pier);
+    }
+    const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.7, 0.9), concreteMat);
+    crossBeam.position.set(x, 6.1, -320);
+    scene.add(crossBeam);
+  }
+  // Estaciones de superficie compactas en los extremos del viaducto.
+  [150, 374].forEach((sx, idx) => {
+    const platform = new THREE.Mesh(new THREE.BoxGeometry(18, 0.28, 8), concreteMat);
+    platform.position.set(sx, 0.14, -320);
+    platform.receiveShadow = true;
+    scene.add(platform);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(13, 0.32, 7), metroSignMat);
+    canopy.position.set(sx, 4.0, -320);
+    scene.add(canopy);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.85, 0.16), metroYellowMat);
+    sign.position.set(sx, 4.75, -316.35);
+    scene.add(sign);
+    const label = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.5, 0.12), metroSignMat);
+    label.position.set(sx + (idx ? 6 : -6), 0.9, -315.2);
+    scene.add(label);
+  });
+  // Tren articulado: circula por encima del tráfico, sin atravesar edificios ni vehículos.
+  const metroTrain = new THREE.Group();
+  const trainBodyMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.42, roughness: 0.32 });
+  const trainStripeMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.35, roughness: 0.3 });
+  const trainBody = new THREE.Mesh(new THREE.BoxGeometry(21, 3.0, 3.65), trainBodyMat);
+  trainBody.position.y = 1.65;
+  trainBody.castShadow = true;
+  metroTrain.add(trainBody);
+  const trainStripe = new THREE.Mesh(new THREE.BoxGeometry(21.1, 0.52, 3.72), trainStripeMat);
+  trainStripe.position.y = 1.05;
+  metroTrain.add(trainStripe);
+  for (const side of [-1, 1]) {
+    for (let wx = -8; wx <= 8; wx += 4) {
+      const window = new THREE.Mesh(new THREE.BoxGeometry(2.65, 1.05, 0.08), metroGlassMat);
+      window.position.set(wx, 2.12, side * 1.86);
+      metroTrain.add(window);
+    }
+    for (const dx of [-3.5, 3.5]) {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.15, 0.1), trainBodyMat);
+      door.position.set(dx, 1.55, side * 1.88);
+      metroTrain.add(door);
+    }
+  }
+  const trainFront = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.7, 3.5), trainStripeMat);
+  trainFront.position.set(10.55, 1.6, 0);
+  metroTrain.add(trainFront);
+  for (const z of [-1.05, 1.05]) {
+    const light = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfef3c7 }));
+    light.position.set(10.68, 1.15, z);
+    metroTrain.add(light);
+  }
+  for (const x of [-7, 7]) {
+    const bogie = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.55, 2.8), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.55 }));
+    bogie.position.set(x, 0.22, 0);
+    metroTrain.add(bogie);
+  }
+  metroTrain.position.set(155, 8.0, -320);
+  metroTrain.name = 'tren-urbano-elevado';
+  scene.add(metroTrain);
 
   // D) Puerto del Callao (Grúas pórtico y contenedores) + Torre de Control Nuevo Jorge Chávez
   const craneOrangeMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45, metalness: 0.5 });
@@ -1365,41 +1500,56 @@ export function buildLimaWorld(
   atcCab.position.set(-238, 49, -805);
   scene.add(atcCab);
 
-  // E) Desvíos por Obras Viales (Barreras naranja y conos con colisión física)
-  const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.52 });
-  ROADWORK_ZONES.forEach((rw) => {
-    for (let i = -2; i <= 2; i++) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.85, 8), orangeMat);
-      cone.position.set(rw.x + i * 3.2, 0.42, rw.z - 4);
-      scene.add(cone);
-
-      const bx = rw.x + i * 3.6;
-      const bz = rw.z + 4;
-      const barrier = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.05, 0.55), orangeMat);
-      barrier.position.set(bx, 0.52, bz);
-      scene.add(barrier);
-      addCollider(bx, 0, bz, 3.0, 1.1, 0.65, 'roadwork_barrier');
+  // Aeropuerto Jorge Chávez: pista despejada en el corredor libre entre manzanas del Callao.
+  const runwayMat = new THREE.MeshStandardMaterial({ color: 0x343a40, roughness: 0.92, metalness: 0.02 });
+  const runway = new THREE.Mesh(new THREE.PlaneGeometry(34, 270), runwayMat);
+  runway.rotation.x = -Math.PI / 2;
+  runway.position.set(-130, 0.12, -850);
+  runway.receiveShadow = true;
+  scene.add(runway);
+  const runwayEdgeMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.8 });
+  for (const x of [-146, -114]) {
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.035, 264), runwayEdgeMat);
+    edge.position.set(x, 0.16, -850);
+    scene.add(edge);
+  }
+  const runwayDashMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 });
+  for (let z = -972; z <= -728; z += 18) {
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 8), runwayDashMat);
+    dash.position.set(-130, 0.17, z);
+    scene.add(dash);
+  }
+  const apron = new THREE.Mesh(new THREE.PlaneGeometry(74, 36), concreteMat);
+  apron.rotation.x = -Math.PI / 2;
+  apron.position.set(-130, 0.1, -704);
+  apron.receiveShadow = true;
+  scene.add(apron);
+  const terminalMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72, metalness: 0.12 });
+  const terminal = new THREE.Mesh(new THREE.BoxGeometry(42, 10, 18), terminalMat);
+  terminal.position.set(-130, 5, -675);
+  terminal.castShadow = true;
+  terminal.receiveShadow = true;
+  scene.add(terminal);
+  const terminalGlass = new THREE.Mesh(new THREE.BoxGeometry(42.2, 3.2, 0.22), metroGlassMat);
+  terminalGlass.position.set(-130, 5.8, -665.85);
+  scene.add(terminalGlass);
+  const terminalRoof = new THREE.Mesh(new THREE.BoxGeometry(44, 0.65, 20), concreteMat);
+  terminalRoof.position.set(-130, 10.3, -675);
+  scene.add(terminalRoof);
+  const terminalSign = new THREE.Mesh(new THREE.BoxGeometry(16, 1.7, 0.35), metroSignMat);
+  terminalSign.position.set(-130, 8.5, -665.6);
+  scene.add(terminalSign);
+  // Luces de borde y aproximación de pista, fuera del área de rodaje.
+  const runwayLightMat = new THREE.MeshBasicMaterial({ color: 0xbfdbfe });
+  for (let z = -970; z <= -730; z += 24) {
+    for (const x of [-149, -111]) {
+      const light = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), runwayLightMat);
+      light.position.set(x, 0.42, z);
+      scene.add(light);
     }
-  });
+  }
 
-  // F) Rejas Vecinales (alas laterales abiertas >= 9 m paso central) y Cableado Aéreo
-  const gateMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.4 });
-  [
-    [130, -255],
-    [0, -490],
-    [130, -625],
-  ].forEach(([gx, gz]) => {
-    [-9.2, 9.2].forEach((side) => {
-      const gateWing = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.35, 0.25), gateMat);
-      gateWing.position.set(gx + side, 1.18, gz);
-      scene.add(gateWing);
-      addCollider(gx + side, 0, gz, 7.2, 2.35, 0.35, 'reja_vecinal');
-    });
-    const booth = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.45, 1.9), concreteMat);
-    booth.position.set(gx - 12.2, 1.22, gz + 2);
-    scene.add(booth);
-    addCollider(gx - 12.2, 0, gz + 2, 1.95, 2.45, 1.95, 'serenazgo_booth');
-  });
+  // E) Se eliminan barreras transversales y rejas con colisión para mantener libres las calzadas.
 
   const wireMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
   for (let z = -780; z <= 120; z += 130) {
@@ -1566,17 +1716,17 @@ export function buildLimaWorld(
   bodegaSign.position.set(24, 3.25, -85.6);
   scene.add(bodegaSign);
 
-  // B) Refugio Miraflores (Malecón, h = 3.8 m)
-  const refugioLight = buildInteriorShell(-155, 22, 20, 20, 3.8, 0xe0f2fe, woodCounterMat);
+  // B) JATO de San Martín de Porres, zona Av. Habich / José Granda (h = 3.8 m)
+  const refugioLight = buildInteriorShell(65, -621, 20, 20, 3.8, 0xe0f2fe, woodCounterMat);
   const refugioTable = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.85, 3.6), bankMarbleMat);
-  refugioTable.position.set(-159, 0.425, 22);
+  refugioTable.position.set(61, 0.425, -621);
   scene.add(refugioTable);
-  addCollider(-159, 0, 22, 2.2, 0.9, 3.6, 'interior_table');
+  addCollider(61, 0, -621, 2.2, 0.9, 3.6, 'interior_table');
   const refugioSign = new THREE.Mesh(
     new THREE.BoxGeometry(0.18, 0.55, 3.8),
     new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 })
   );
-  refugioSign.position.set(-144.6, 3.25, 22);
+  refugioSign.position.set(75.4, 3.25, -621);
   scene.add(refugioSign);
 
   // C) Banco Metropolitano (Centro Histórico, h = 4.2 m)
@@ -1599,6 +1749,23 @@ export function buildLimaWorld(
   bancoSign.position.set(273.6, 3.55, -163);
   scene.add(bancoSign);
 
+  // Dos viviendas con interiores completos y accesibles a pie.
+  const casaMirafloresLight = buildInteriorShell(-115, 205, 16, 16, 3.8, 0xfef3c7, woodCounterMat);
+  const casaMirafloresBed = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.55, 2.3), bankMarbleMat);
+  casaMirafloresBed.position.set(-119, 0.35, 201);
+  scene.add(casaMirafloresBed);
+  const casaMirafloresTable = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.78, 1.4), woodCounterMat);
+  casaMirafloresTable.position.set(-111, 0.39, 208);
+  scene.add(casaMirafloresTable);
+
+  const casaCentroLight = buildInteriorShell(130, 205, 16, 16, 3.8, 0xdbeafe, interiorTileMat);
+  const casaCentroSofa = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.85, 1.25), woodCounterMat);
+  casaCentroSofa.position.set(134, 0.43, 201);
+  scene.add(casaCentroSofa);
+  const casaCentroTable = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.72, 1.5), bankMarbleMat);
+  casaCentroTable.position.set(126, 0.36, 208);
+  scene.add(casaCentroTable);
+
   const interiorZones: InteriorZoneDef[] = [
     {
       id: 'bodega_lucho',
@@ -1612,13 +1779,13 @@ export function buildLimaWorld(
       light: bodegaLight,
     },
     {
-      id: 'refugio_miraflores',
-      name: 'Refugio Miraflores · Malecón',
+      id: 'refugio_smp',
+      name: 'JATO · San Martín de Porres',
       kind: 'refugio',
-      minX: -165,
-      maxX: -145,
-      minZ: 12,
-      maxZ: 32,
+      minX: 55,
+      maxX: 75,
+      minZ: -631,
+      maxZ: -611,
       roofY: 3.8,
       light: refugioLight,
     },
@@ -1632,6 +1799,28 @@ export function buildLimaWorld(
       maxZ: -150,
       roofY: 4.2,
       light: bancoLight,
+    },
+    {
+      id: 'casa_miraflores',
+      name: 'Casa Familiar · Miraflores',
+      kind: 'bodega',
+      minX: -123,
+      maxX: -107,
+      minZ: 197,
+      maxZ: 213,
+      roofY: 3.8,
+      light: casaMirafloresLight,
+    },
+    {
+      id: 'casa_centro',
+      name: 'Casa Urbana · Lima Centro',
+      kind: 'bodega',
+      minX: 122,
+      maxX: 138,
+      minZ: 197,
+      maxZ: 213,
+      roofY: 3.8,
+      light: casaCentroLight,
     },
   ];
 
@@ -1652,11 +1841,11 @@ export function buildLimaWorld(
     },
     {
       id: 'door_refugio',
-      interiorId: 'refugio_miraflores',
-      hingeX: -145,
+      interiorId: 'refugio_smp',
+      hingeX: 63.9,
       hingeY: 0,
-      hingeZ: 20.9,
-      baseAngle: -Math.PI / 2,
+      hingeZ: -611,
+      baseAngle: 0,
       width: 2.2,
       height: 2.55,
       thickness: 0.12,
@@ -1675,6 +1864,32 @@ export function buildLimaWorld(
       thickness: 0.14,
       color: 0x16a34a,
       glass: true,
+    },
+    {
+      id: 'door_casa_miraflores',
+      interiorId: 'casa_miraflores',
+      hingeX: -116.1,
+      hingeY: 0,
+      hingeZ: 213,
+      baseAngle: 0,
+      width: 2.2,
+      height: 2.55,
+      thickness: 0.12,
+      color: 0x92400e,
+      glass: false,
+    },
+    {
+      id: 'door_casa_centro',
+      interiorId: 'casa_centro',
+      hingeX: 128.9,
+      hingeY: 0,
+      hingeZ: 213,
+      baseAngle: 0,
+      width: 2.2,
+      height: 2.55,
+      thickness: 0.12,
+      color: 0x0f766e,
+      glass: false,
     },
   ];
 
@@ -1728,12 +1943,12 @@ export function buildLimaWorld(
     },
     {
       id: 'loot_refugio_stash',
-      interiorId: 'refugio_miraflores',
+      interiorId: 'refugio_smp',
       kind: 'stash',
-      label: '[E] Refugio: Depositar Efectivo y Curar',
-      x: -157,
+      label: '[E] JATO SMP: Guardar partida, depositar efectivo y curar',
+      x: 65,
       y: 0,
-      z: 22,
+      z: -621,
       rewardCash: 0,
       wantedIncrease: 0,
     },
@@ -1766,6 +1981,52 @@ export function buildLimaWorld(
     };
   });
 
+  // Taller Lima: punto de servicio mecánico visible en el mapa y en el mundo.
+  const garageX = 130;
+  const garageZ = -300;
+  const garageY = groundHeightAt(garageX, garageZ);
+  const garageFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(18, 0.18, 13),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.82 })
+  );
+  garageFloor.position.set(garageX, garageY + 0.08, garageZ);
+  garageFloor.receiveShadow = true;
+  scene.add(garageFloor);
+  const garageFrameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.58, roughness: 0.38 });
+  const garageRoof = new THREE.Mesh(new THREE.BoxGeometry(16, 0.55, 11), garageFrameMat);
+  garageRoof.position.set(garageX, garageY + 5.2, garageZ);
+  garageRoof.castShadow = true;
+  scene.add(garageRoof);
+  for (const dx of [-7.2, 7.2]) {
+    for (const dz of [-4.7, 4.7]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.55, 5.1, 0.55), garageFrameMat);
+      pillar.position.set(garageX + dx, garageY + 2.55, garageZ + dz);
+      pillar.castShadow = true;
+      scene.add(pillar);
+    }
+  }
+  const garageSign = new THREE.Mesh(
+    new THREE.BoxGeometry(8.5, 1.35, 0.3),
+    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.7, metalness: 0.3 })
+  );
+  garageSign.position.set(garageX, garageY + 6.2, garageZ - 5.55);
+  scene.add(garageSign);
+  const garageMarker = new THREE.Mesh(
+    new THREE.RingGeometry(5.2, 6.3, 40),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+  );
+  garageMarker.rotation.x = -Math.PI / 2;
+  garageMarker.position.set(garageX, garageY + 0.22, garageZ);
+  scene.add(garageMarker);
+  const garageIcon = new THREE.Group();
+  const iconMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+  const iconBarA = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.2, 0.32), iconMat);
+  const iconBarB = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 0.32), iconMat);
+  iconBarA.position.set(garageX, garageY + 7.0, garageZ - 5.78);
+  iconBarB.position.copy(iconBarA.position);
+  garageIcon.add(iconBarA, iconBarB);
+  scene.add(garageIcon);
+
   return {
     oceanMesh,
     oceanMat,
@@ -1780,5 +2041,6 @@ export function buildLimaWorld(
     interiorZones,
     interiorDoors,
     interiorLootSpots,
+    metroTrain,
   };
 }

@@ -64,20 +64,22 @@ function buildNormalMapFromHeight(
 }
 
 export function createProceduralTextures(maxAnisotropy: number): ProceduralTextures {
-  const aniso = Math.max(1, Math.min(8, maxAnisotropy));
+  const aniso = Math.max(1, Math.min(16, maxAnisotropy));
 
   // 1. Lima 2026 Asphalt Road + Roughness + Normal Map (512 px = ~12m lane tile)
   const roadCanvas = document.createElement('canvas');
-  roadCanvas.width = 512;
-  roadCanvas.height = 512;
+  roadCanvas.width = 1024;
+  roadCanvas.height = 1024;
   const rCtx = roadCanvas.getContext('2d')!;
-  rCtx.fillStyle = '#242932';
+  rCtx.scale(2, 2);
+  rCtx.fillStyle = '#353638';
   rCtx.fillRect(0, 0, 512, 512);
 
   const roughCanvas = document.createElement('canvas');
-  roughCanvas.width = 512;
-  roughCanvas.height = 512;
+  roughCanvas.width = 1024;
+  roughCanvas.height = 1024;
   const rgCtx = roughCanvas.getContext('2d')!;
+  rgCtx.scale(2, 2);
   rgCtx.fillStyle = '#b8b8b8';
   rgCtx.fillRect(0, 0, 512, 512);
 
@@ -125,6 +127,40 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   rCtx.fillRect(16, 0, 6, 512);
   rCtx.fillRect(490, 0, 6, 512);
 
+  // Fine road wear: hairline cracks, repaired seams and faint tyre scuffs.
+  rCtx.save();
+  rCtx.lineCap = 'round';
+  for (let i = 0; i < 34; i++) {
+    const sx = 18 + Math.random() * 476;
+    const sy = Math.random() * 512;
+    rCtx.beginPath();
+    rCtx.moveTo(sx, sy);
+    let cx = sx;
+    let cy = sy;
+    const segments = 2 + Math.floor(Math.random() * 4);
+    for (let j = 0; j < segments; j++) {
+      cx += (Math.random() - 0.5) * 26;
+      cy += 5 + Math.random() * 20;
+      rCtx.lineTo(cx, cy);
+    }
+    rCtx.strokeStyle = 'rgba(8, 11, 16, 0.34)';
+    rCtx.lineWidth = 0.7 + Math.random() * 1.2;
+    rCtx.stroke();
+  }
+  for (let i = 0; i < 16; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const radius = 8 + Math.random() * 22;
+    const stain = rCtx.createRadialGradient(x, y, 1, x, y, radius);
+    stain.addColorStop(0, 'rgba(9, 13, 20, 0.16)');
+    stain.addColorStop(1, 'rgba(9, 13, 20, 0)');
+    rCtx.fillStyle = stain;
+    rCtx.beginPath();
+    rCtx.ellipse(x, y, radius * 1.7, radius * 0.55, Math.random() * Math.PI, 0, Math.PI * 2);
+    rCtx.fill();
+  }
+  rCtx.restore();
+
   const road = new THREE.CanvasTexture(roadCanvas);
   road.colorSpace = THREE.SRGBColorSpace;
   road.wrapS = THREE.RepeatWrapping;
@@ -140,16 +176,18 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
 
   // 1b. Architectural Concrete + Normal + Roughness (AO joints in edges/seams)
   const concCanvas = document.createElement('canvas');
-  concCanvas.width = 256;
-  concCanvas.height = 256;
+  concCanvas.width = 1024;
+  concCanvas.height = 1024;
   const ccCtx = concCanvas.getContext('2d')!;
+  ccCtx.scale(4, 4);
   ccCtx.fillStyle = '#737c88';
   ccCtx.fillRect(0, 0, 256, 256);
 
   const concRoughCanvas = document.createElement('canvas');
-  concRoughCanvas.width = 256;
-  concRoughCanvas.height = 256;
+  concRoughCanvas.width = 1024;
+  concRoughCanvas.height = 1024;
   const crCtx = concRoughCanvas.getContext('2d')!;
+  crCtx.scale(4, 4);
   crCtx.fillStyle = '#d4d4d4';
   crCtx.fillRect(0, 0, 256, 256);
 
@@ -335,18 +373,34 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
 
   // 6. Realistic Lima Coastal Sky Dome (muted overcast coastal haze / Pacific sunset)
   const skyCanvas = document.createElement('canvas');
-  skyCanvas.width = 64;
+  skyCanvas.width = 512;
   skyCanvas.height = 512;
   const sCtx = skyCanvas.getContext('2d')!;
   const skyGrad = sCtx.createLinearGradient(0, 0, 0, 512);
-  skyGrad.addColorStop(0.0, '#243c5a');
-  skyGrad.addColorStop(0.35, '#52708f');
-  skyGrad.addColorStop(0.56, '#8ea2b5');
-  skyGrad.addColorStop(0.7, '#cbc2b8');
-  skyGrad.addColorStop(0.78, '#d4a684');
-  skyGrad.addColorStop(1.0, '#3a4252');
+  // Lima "panza de burro": layered pale grey cloud cover with a warm low horizon.
+  skyGrad.addColorStop(0.0, '#66717d');
+  skyGrad.addColorStop(0.28, '#89939d');
+  skyGrad.addColorStop(0.52, '#b3b9bd');
+  skyGrad.addColorStop(0.72, '#c8c8c4');
+  skyGrad.addColorStop(0.86, '#d0c6b8');
+  skyGrad.addColorStop(1.0, '#777d82');
   sCtx.fillStyle = skyGrad;
-  sCtx.fillRect(0, 0, 64, 512);
+  sCtx.fillRect(0, 0, 512, 512);
+  // Thin diffuse cloud bands for Lima's coastal overcast sky; static texture keeps GPU cost low.
+  for (let i = 0; i < 34; i++) {
+    const x = (i * 83) % 560 - 24;
+    const y = 48 + ((i * 47) % 300);
+    const rx = 46 + ((i * 19) % 92);
+    const ry = 8 + ((i * 11) % 22);
+    const cloud = sCtx.createRadialGradient(x, y, 2, x, y, rx);
+    cloud.addColorStop(0, 'rgba(244, 245, 244, 0.20)');
+    cloud.addColorStop(0.55, 'rgba(230, 233, 234, 0.10)');
+    cloud.addColorStop(1, 'rgba(230, 233, 234, 0)');
+    sCtx.fillStyle = cloud;
+    sCtx.beginPath();
+    sCtx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    sCtx.fill();
+  }
 
   const sky = new THREE.CanvasTexture(skyCanvas);
   sky.colorSpace = THREE.SRGBColorSpace;

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { GameHUD } from './components/GameHUD';
+import { MusicPlayer } from './components/MusicPlayer';
+import { soundEngine } from './game/audio';
 import { UE5StudioPanels } from './components/UE5StudioPanels';
 import { NuevaLimaEngine } from './game/engine';
 import type { HUDState, WeaponId, WeatherMode } from './game/types';
@@ -78,14 +80,22 @@ export default function App() {
   const engineRef = useRef<NuevaLimaEngine | null>(null);
   const [hud, setHud] = useState<HUDState>(INITIAL_HUD);
   const [activeView, setActiveView] = useState<ActiveView>('prototype');
+  const [engineError, setEngineError] = useState<string | null>(null);
 
   useEffect(() => {
     const el = mountRef.current;
     if (!el) return;
-    const engine = new NuevaLimaEngine(el, setHud);
-    engineRef.current = engine;
+    let engine: NuevaLimaEngine | null = null;
+    try {
+      engine = new NuevaLimaEngine(el, setHud);
+      engineRef.current = engine;
+      setEngineError(null);
+    } catch (error) {
+      console.error('No se pudo iniciar el motor 3D de Nueva Lima City:', error);
+      setEngineError(error instanceof Error ? error.message : 'No se pudo inicializar WebGL.');
+    }
     return () => {
-      engine.dispose();
+      engine?.dispose();
       engineRef.current = null;
     };
   }, []);
@@ -98,9 +108,20 @@ export default function App() {
     }
   }, [activeView, hud.gameOver]);
 
+  // Un botón que conserva el foco se vuelve a activar con Espacio o Enter,
+  // que son teclas del juego (p. ej., saltar reiniciaba la partida).
+  useEffect(() => {
+    const releaseFocus = (event: MouseEvent) => {
+      (event.target as Element).closest?.('button')?.blur();
+    };
+    window.addEventListener('click', releaseFocus);
+    return () => window.removeEventListener('click', releaseFocus);
+  }, []);
+
   const handleStart = () => {
     setActiveView('prototype');
     engineRef.current?.start();
+    soundEngine.playIntroRock();
   };
 
   const handleRestart = () => {
@@ -117,23 +138,25 @@ export default function App() {
   };
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#0b0e14]">
+    <div className="relative h-dvh min-h-[420px] w-full overflow-hidden bg-[#080d16]">
+      <MusicPlayer />
+
       {/* Persistent Three.js WebGL Viewport */}
       <div ref={mountRef} className="absolute inset-0 h-full w-full" />
 
       {/* Top Navigation Bar (Strict 3-Zone Contract) */}
-      <header className="absolute inset-x-0 top-0 z-30 flex h-12 items-center justify-between gap-8 border-b border-white/10 bg-[#0b0e14]/92 px-5">
+      <header className="absolute inset-x-0 top-0 z-50 flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-white/10 bg-slate-950/80 px-3 py-2 shadow-[0_8px_30px_rgba(0,0,0,0.25)] backdrop-blur-xl sm:px-5">
         {/* Zone 1: Brand Wordmark */}
         <button
           type="button"
           onClick={() => setActiveView('prototype')}
-          className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0"
+          className="font-display shrink-0 whitespace-nowrap text-sm font-bold tracking-wide text-white sm:text-base"
         >
           Nueva Lima: Costa Verde City
         </button>
 
         {/* Zone 2: Concise Single-Line Navigation Links */}
-        <nav className="flex items-center gap-6 text-xs font-medium text-slate-300">
+        <nav className="hidden max-w-[52vw] flex-wrap items-center justify-center gap-x-4 text-xs font-medium text-slate-300 xl:flex">
           {(
             [
               ['prototype', 'Prototipo 3D'],
@@ -146,7 +169,7 @@ export default function App() {
               key={key}
               type="button"
               onClick={() => setActiveView(key)}
-              className={`border-b-2 py-3 transition-colors whitespace-nowrap shrink-0 ${
+              className={`border-b-2 py-2 transition-colors whitespace-nowrap shrink-0 ${
                 activeView === key
                   ? 'border-amber-400 text-white'
                   : 'border-transparent text-slate-400 hover:text-slate-100'
@@ -163,7 +186,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveView('prototype')}
-              className="rounded-md bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-300 whitespace-nowrap shrink-0"
+              className="shrink-0 whitespace-nowrap rounded-lg bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-amber-950/20 transition-colors hover:bg-amber-300"
             >
               Volver al 3D
             </button>
@@ -179,7 +202,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleRestart}
-              className="rounded-md border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/10 whitespace-nowrap shrink-0"
+              className="shrink-0 whitespace-nowrap rounded-lg border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-white/10"
             >
               Reiniciar
             </button>
@@ -188,7 +211,17 @@ export default function App() {
       </header>
 
       {/* 3D Playable Prototype HUD OR UE5 Engineering Panels */}
-      {activeView === 'prototype' ? (
+      {engineError ? (
+        <div role="alert" className="absolute inset-0 z-40 flex items-center justify-center bg-[#090d16] p-6 text-slate-100">
+          <div className="max-w-xl rounded-xl border border-rose-400/30 bg-[#111827] p-7 shadow-2xl">
+            <p className="text-xs font-semibold uppercase tracking-widest text-rose-300">Error de inicialización gráfica</p>
+            <h1 className="mt-2 text-2xl font-bold">No se pudo cargar el mundo 3D</h1>
+            <p className="mt-3 text-sm leading-6 text-slate-300">El navegador no pudo crear el contexto WebGL 2 necesario para el juego. Actualiza el navegador y los controladores gráficos, activa la aceleración por hardware y vuelve a cargar la página.</p>
+            <p className="mt-3 break-words rounded bg-black/30 p-3 font-mono text-xs text-rose-200">{engineError}</p>
+            <button type="button" onClick={() => window.location.reload()} className="mt-5 rounded-lg bg-amber-400 px-5 py-2 text-sm font-bold text-slate-950">Volver a intentar</button>
+          </div>
+        </div>
+      ) : activeView === 'prototype' ? (
         <GameHUD
           hud={hud}
           onStart={handleStart}

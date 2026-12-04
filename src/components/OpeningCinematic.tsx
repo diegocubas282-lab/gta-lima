@@ -9,7 +9,7 @@ export function OpeningCinematic({ caption, onSkip }: OpeningCinematicProps) {
       {/* Top Cinematic Letterbox Bar */}
       <div className="flex h-16 items-center justify-between border-b border-white/10 bg-[#060910] px-6 pt-2">
         <span className="font-mono-tabular text-[11px] font-semibold tracking-widest text-amber-400 uppercase">
-          Prólogo · Lima Metropolitana y Callao 2026
+          Prólogo · El regreso de Diego
         </span>
         <span className="text-[11px] text-slate-400">Secuencia de Apertura</span>
       </div>
@@ -19,7 +19,7 @@ export function OpeningCinematic({ caption, onSkip }: OpeningCinematicProps) {
         <div>
           <p className="font-display text-lg font-bold text-white">{caption}</p>
           <p className="mt-0.5 text-xs text-slate-400">
-            Vía Expresa · Metropolitano · Metro L1/L2 · Callao Jorge Chávez · San Martín de Porres
+            Madrid · Callao · Miraflores
           </p>
         </div>
         <button
